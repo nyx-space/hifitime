@@ -225,7 +225,15 @@ impl TimeScale {
     pub(crate) fn gregorian_epoch_offset(self) -> Duration {
         let prime_offset = self.prime_epoch_offset();
 
-        prime_offset - prime_offset.subdivision(Unit::Second).unwrap()
+        match self {
+            // TCG and TCB are defined so that they read the same as TT at
+            // T0 = 1977-01-01T00:00:00 TAI, i.e. 1977-01-01T00:00:32.184 (IAU 1991 Resolution A4,
+            // 2000 Resolution B1.9 and 2006 Resolution B3). Their prime epoch offset already is
+            // that reading (plus -TDB0 = 65.5 us for TCB, as its durations are counted from TDB),
+            // so none of it may be dropped from their calendar representation.
+            TimeScale::TCG | TimeScale::TCB => prime_offset,
+            _ => prime_offset - prime_offset.subdivision(Unit::Second).unwrap(),
+        }
     }
 }
 
