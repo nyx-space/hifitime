@@ -1222,7 +1222,10 @@ class Epoch:
     def to_time_of_week(self) -> tuple:
         """Converts this epoch into the time of week, represented as a rolling week counter into that time scale
         and the number of nanoseconds elapsed in current week (since closest Sunday midnight).
-        This is usually how GNSS receivers describe a timestamp."""
+        This is usually how GNSS receivers describe a timestamp.
+
+        The week counter is unsigned: an epoch before the reference epoch of its time scale
+        has no time of week and saturates to `(0, 0)`, i.e. the reference epoch itself."""
 
     def to_time_scale(self, ts: TimeScale) -> Epoch:
         """Converts self to another time scale
