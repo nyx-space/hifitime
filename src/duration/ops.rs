@@ -135,6 +135,13 @@ impl Mul<f64> for Duration {
             }
         }
 
+        // The scaled factor is still fractional: q is smaller than f64::EPSILON,
+        // or it ran out of digits. Truncating it to an integer would lose most
+        // (or all) of it, whereas the float product is accurate to f64 precision.
+        if new_val.fract() != 0.0 {
+            return Duration::from_total_nanoseconds((self.total_nanoseconds() as f64 * q) as i128);
+        }
+
         Duration::from_total_nanoseconds(
             self.total_nanoseconds()
                 .saturating_mul(new_val as i128)
