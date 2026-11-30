@@ -113,16 +113,16 @@ fn gh131_regression() {
     let steps = 1_000_000_000;
     let end = start + steps * step; // This is 500 ms later
     let times = TimeSeries::exclusive(start, end, step);
-    // For an _exclusive_ time series, we skip the last item, so it's steps minus one
-    assert_eq!(times.len(), steps as usize - 1);
+    // An _exclusive_ time series skips the end epoch, so it's the steps count
+    assert_eq!(times.len(), steps as usize);
     assert_eq!(times.len(), times.size_hint().0);
 
     assert_eq!(times.first_epoch(), start);
     assert_eq!(times.last_epoch(), end - step);
 
-    // For an _inclusive_ time series, we skip the last item, so it's the steps count
+    // An _inclusive_ time series also yields the end epoch, so it's one more
     let times = TimeSeries::inclusive(start, end, step);
-    assert_eq!(times.len(), steps as usize);
+    assert_eq!(times.len(), steps as usize + 1);
     assert_eq!(times.len(), times.size_hint().0);
 
     assert_eq!(times.first_epoch(), start);
