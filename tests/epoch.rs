@@ -2760,6 +2760,21 @@ fn tcl_tl_round_trip() {
 }
 
 #[test]
+fn test_time_of_week_before_reference_epoch() {
+    // The week counter is unsigned, so these epochs saturate to the reference epoch
+    // instead of wrapping around to a week four billion weeks in the future.
+    for epoch in [
+        Epoch::from_gregorian_tai_at_midnight(1899, 12, 1),
+        Epoch::from_gregorian_utc_at_midnight(1979, 12, 1).to_time_scale(TimeScale::GPST),
+        Epoch::from_gpst_nanoseconds(0) - 1.nanoseconds(),
+    ] {
+        assert_eq!(epoch.to_time_of_week(), (0, 0), "{epoch}");
+    }
+    assert_eq!(Epoch::from_gpst_nanoseconds(0).to_time_of_week(), (0, 0));
+    assert_eq!(Epoch::from_gpst_nanoseconds(1).to_time_of_week(), (0, 1));
+}
+
+#[test]
 fn test_parse_more_than_nine_subsecond_digits() {
     // https://github.com/nyx-space/hifitime/issues/541
     // Epochs have nanosecond resolution: digits after the ninth one are truncated.
