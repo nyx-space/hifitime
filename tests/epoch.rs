@@ -2759,6 +2759,21 @@ fn tcl_tl_round_trip() {
     }
 }
 
+#[test]
+fn test_time_of_week_before_reference_epoch() {
+    // The week counter is unsigned, so these epochs saturate to the reference epoch
+    // instead of wrapping around to a week four billion weeks in the future.
+    for epoch in [
+        Epoch::from_gregorian_tai_at_midnight(1899, 12, 1),
+        Epoch::from_gregorian_utc_at_midnight(1979, 12, 1).to_time_scale(TimeScale::GPST),
+        Epoch::from_gpst_nanoseconds(0) - 1.nanoseconds(),
+    ] {
+        assert_eq!(epoch.to_time_of_week(), (0, 0), "{epoch}");
+    }
+    assert_eq!(Epoch::from_gpst_nanoseconds(0).to_time_of_week(), (0, 0));
+    assert_eq!(Epoch::from_gpst_nanoseconds(1).to_time_of_week(), (0, 1));
+}
+
 /// TT, TCG and TCB all read 1977-01-01T00:00:32.184 at T0 = 1977-01-01T00:00:00 TAI
 /// (IAU 1991 Resolution A4, 2000 Resolution B1.9, 2006 Resolution B3).
 #[test]
