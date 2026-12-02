@@ -250,18 +250,12 @@ impl<D: DurationTrait> GenericEpoch<D> {
                     self.duration
                         + D::from_seconds(tai_assumption.leap_seconds(true).unwrap_or(0.0))
                 }
-                TimeScale::GPST => {
-                    self.duration + TimeScale::GPST.reference_epoch_tai().duration.into()
-                }
+                TimeScale::GPST => self.duration + TimeScale::GPST.reference_epoch_tai().duration.into(),
                 TimeScale::GST | TimeScale::IRNSST => {
                     self.duration + TimeScale::GST.reference_epoch_tai().duration.into()
                 }
-                TimeScale::BDT => {
-                    self.duration + TimeScale::BDT.reference_epoch_tai().duration.into()
-                }
-                TimeScale::QZSST => {
-                    self.duration + TimeScale::QZSST.reference_epoch_tai().duration.into()
-                }
+                TimeScale::BDT => self.duration + TimeScale::BDT.reference_epoch_tai().duration.into(),
+                TimeScale::QZSST => self.duration + TimeScale::QZSST.reference_epoch_tai().duration.into(),
                 TimeScale::TCG => {
                     // self.duration is TCG duration since the TCG/TT reference epoch.
                     let tcg_since_t77 = self.duration;

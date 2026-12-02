@@ -118,7 +118,7 @@ impl<D: DurationTrait> GenericEpoch<D> {
     #[cfg_attr(kani, kani::requires(days.is_finite()))]
     pub fn from_mjd_in_time_scale(days: f64, time_scale: TimeScale) -> Self {
         Self {
-            duration: ((days - MJD_J1900) * Unit::Day - time_scale.gregorian_epoch_offset()).into(),
+            duration: (days - MJD_J1900) * Unit::Day - time_scale.gregorian_epoch_offset().into(),
             time_scale,
         }
     }
