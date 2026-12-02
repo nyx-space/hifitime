@@ -4,7 +4,7 @@ use hifitime::prelude::*;
 use core::str::FromStr;
 
 /// Time scales for which the conversion to and from TAI only involves integer offsets (and leap seconds).
-const EXACT_TS: [TimeScale; 8] = [
+const EXACT_TS: [TimeScale; 9] = [
     TimeScale::TAI,
     TimeScale::TT,
     TimeScale::UTC,
@@ -12,6 +12,7 @@ const EXACT_TS: [TimeScale; 8] = [
     TimeScale::GST,
     TimeScale::BDT,
     TimeScale::QZSST,
+    TimeScale::IRNSST,
     TimeScale::ET,
 ];
 
@@ -269,8 +270,11 @@ fn display_and_parsing() {
         PreciseEpoch::from_str("2026-10-11T14:34:56.123456789987654321+02:00").unwrap(),
         p
     );
-    // The Epoch parser is unchanged
-    assert!(Epoch::from_str("2026-10-11T12:34:56.123456789987 UTC").is_err());
+    // The Epoch parser truncates the digits beyond the nanosecond (#541), which is the same as flooring the PreciseEpoch
+    assert_eq!(
+        Epoch::from_str("2026-10-11T12:34:56.123456789987654321 UTC").unwrap(),
+        p.to_epoch()
+    );
 }
 
 #[cfg(feature = "serde")]
@@ -298,4 +302,84 @@ fn rounding_and_with_funcs() {
     assert_eq!(p.with_hms_strict(1, 2, 3).subnanoseconds(), 0);
     assert_eq!(p.hours(), 17);
     assert_eq!(p.weekday(), Weekday::Friday);
+}
+
+#[test]
+fn reference_epochs_keep_the_precision() {
+    // The time scale reference epochs are nanosecond Epochs: applying them to a PreciseEpoch keeps its zeptoseconds.
+    let p = PreciseEpoch::from_gregorian_utc(2026, 12, 2, 10, 0, 0, 1) + zs(123_456_789_012);
+    for ts in [
+        TimeScale::GPST,
+        TimeScale::GST,
+        TimeScale::BDT,
+        TimeScale::QZSST,
+        TimeScale::IRNSST,
+    ] {
+        let reference = ts.reference_epoch_tai();
+        // PreciseEpoch - Epoch is a PreciseDuration (computed in the time scale of the left hand side, hence TAI here)
+        let expected: PreciseDuration = p.to_time_scale(TimeScale::TAI) - reference;
+        let duration = match ts {
+            TimeScale::GPST => p.to_gpst_duration(),
+            TimeScale::GST => p.to_gst_duration(),
+            TimeScale::BDT => p.to_bdt_duration(),
+            TimeScale::QZSST => p.to_qzsst_duration(),
+            _ => p.to_irnss_duration(),
+        };
+        assert_eq!(duration, expected, "{ts}");
+        assert_eq!(duration.subnanoseconds(), expected.subnanoseconds(), "{ts}");
+        assert_eq!(
+            p.to_time_scale(ts).subnanoseconds(),
+            p.subnanoseconds(),
+            "{ts}"
+        );
+        // And back: Epoch + PreciseDuration is a PreciseEpoch
+        let back: PreciseEpoch = reference + duration;
+        assert_eq!(back, p, "{ts}");
+    }
+}
+
+#[test]
+fn mixed_precision_arithmetic() {
+    let d = 1.seconds();
+    let p = PreciseDuration::from(d) + zs(1);
+    // Duration op PreciseDuration -> PreciseDuration
+    let sum: PreciseDuration = d + p;
+    assert_eq!(sum.total_zeptoseconds(), 2_000_000_000_000_000_000_001);
+    let diff: PreciseDuration = d - p;
+    assert_eq!(diff, zs(-1));
+    // PreciseDuration op Duration -> PreciseDuration
+    assert_eq!(p - d, zs(1));
+    assert!(d < p && p > d && d != p);
+    assert_eq!(d, PreciseDuration::from(d));
+
+    let e = Epoch::from_gregorian_tai_at_midnight(2026, 12, 2);
+    let pe = PreciseEpoch::from(e) + zs(1);
+    assert_eq!(pe - e, zs(1));
+    assert_eq!(e - pe, zs(-1));
+    assert!(e < pe && pe > e && e != pe);
+    assert_eq!(PreciseEpoch::from(e), e);
+    assert_eq!(e.to_time_scale(TimeScale::GPST), PreciseEpoch::from(e));
+    let shifted: PreciseEpoch = e + zs(5);
+    assert_eq!(shifted.subnanoseconds(), 5);
+}
+
+#[test]
+fn time_of_week_and_weekday() {
+    let gpst = PreciseEpoch::from_gregorian(2026, 12, 2, 12, 0, 0, 7, TimeScale::GPST) + zs(999);
+    let e = gpst.to_epoch();
+    assert_eq!(gpst.to_time_of_week(), e.to_time_of_week());
+    assert_eq!(gpst.weekday(), e.weekday());
+    assert_eq!(
+        gpst.duration.total_nanoseconds(),
+        e.duration.total_nanoseconds()
+    );
+    assert_eq!(
+        gpst.duration.whole_days(),
+        (e.duration.total_nanoseconds() / 86_400_000_000_000) as i64
+    );
+    // Before the reference epoch, the time of week saturates
+    let before = PreciseEpoch::from_total_zeptoseconds(-1, TimeScale::GPST);
+    assert_eq!(before.to_time_of_week(), (0, 0));
+    assert_eq!(before.duration.total_nanoseconds(), -1);
+    assert_eq!(before.duration.whole_days(), -1);
 }
