@@ -2123,7 +2123,10 @@ fn test_leap_seconds_with_partial_provider() {
 
     check(LatestLeapSeconds::default());
     #[cfg(feature = "std")]
-    check(hifitime::leap_seconds::LeapSecondsFile::from_path("data/leap-seconds.list").unwrap());
+    {
+        use hifitime::leap_seconds::LeapSecondsFile;
+        check(LeapSecondsFile::from_path("data/leap-seconds.list").unwrap());
+    }
 }
 
 #[test]
