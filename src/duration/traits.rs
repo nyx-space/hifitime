@@ -70,6 +70,14 @@ pub trait DurationTrait:
     /// Always zero for [Duration].
     fn subnanoseconds(&self) -> u64;
 
+    /// Returns the total number of nanoseconds, floored toward negative infinity.
+    /// This is exact for [Duration]. For [PreciseDuration], the [Self::subnanoseconds] are dropped, such that
+    /// `total_nanoseconds() × 10^12 + subnanoseconds()` is the total number of zeptoseconds.
+    fn total_nanoseconds(&self) -> i128;
+
+    /// Returns the number of whole days in this duration, floored toward negative infinity.
+    fn whole_days(&self) -> i64;
+
     /// Adds the provided number of zeptoseconds to this duration, if this representation can store them.
     /// This is a no-op for [Duration].
     fn add_subnanoseconds(self, zeptoseconds: u64) -> Self;
@@ -122,6 +130,16 @@ impl DurationTrait for Duration {
     #[inline]
     fn subnanoseconds(&self) -> u64 {
         0
+    }
+
+    #[inline]
+    fn total_nanoseconds(&self) -> i128 {
+        Duration::total_nanoseconds(self)
+    }
+
+    #[inline]
+    fn whole_days(&self) -> i64 {
+        Duration::whole_days(self)
     }
 
     #[inline]
@@ -190,6 +208,16 @@ impl DurationTrait for PreciseDuration {
     #[inline]
     fn subnanoseconds(&self) -> u64 {
         PreciseDuration::subnanoseconds(self)
+    }
+
+    #[inline]
+    fn total_nanoseconds(&self) -> i128 {
+        PreciseDuration::total_nanoseconds(self)
+    }
+
+    #[inline]
+    fn whole_days(&self) -> i64 {
+        PreciseDuration::whole_days(self)
     }
 
     #[inline]
