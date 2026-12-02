@@ -270,3 +270,40 @@ impl DurationTrait for PreciseDuration {
         PreciseDuration::signum(self)
     }
 }
+
+#[cfg(test)]
+mod ut_duration_trait {
+    use super::*;
+    use crate::TimeUnits;
+
+    /// Calls the trait methods explicitly (and not the inherent methods) on both implementations.
+    fn days_and_nanos<D: DurationTrait>(d: D) -> (i64, i128) {
+        (d.whole_days(), d.total_nanoseconds())
+    }
+
+    #[test]
+    fn whole_days_and_total_nanoseconds() {
+        for (d, days, nanos) in [
+            (Duration::ZERO, 0, 0),
+            (1.days() - 1.nanoseconds(), 0, 86_399_999_999_999),
+            (1.days(), 1, 86_400_000_000_000),
+            (-1.nanoseconds(), -1, -1),
+            (-1.days(), -1, -86_400_000_000_000),
+            (-1.days() - 1.nanoseconds(), -2, -86_400_000_000_001),
+            (
+                36_525.days() * 3 + 2.days(),
+                109_577,
+                9_467_452_800_000_000_000,
+            ),
+        ] {
+            assert_eq!(days_and_nanos(d), (days, nanos), "Duration {d}");
+            let p = PreciseDuration::from(d);
+            assert_eq!(days_and_nanos(p), (days, nanos), "PreciseDuration {p}");
+        }
+        // Floored: one zeptosecond before zero is in day -1 and nanosecond -1
+        let p = PreciseDuration::from_total_zeptoseconds(-1);
+        assert_eq!(days_and_nanos(p), (-1, -1));
+        let p = PreciseDuration::from_total_zeptoseconds(1);
+        assert_eq!(days_and_nanos(p), (0, 0));
+    }
+}

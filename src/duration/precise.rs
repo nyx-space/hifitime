@@ -91,6 +91,20 @@ impl PreciseDuration {
         self.zeptoseconds.div_euclid(ZEPTOSECONDS_PER_NANOSECOND)
     }
 
+    #[must_use]
+    pub const fn whole_days(&self) -> i64 {
+        let days = self
+            .zeptoseconds
+            .div_euclid(Self::zeptoseconds_per_unit(Unit::Day));
+        if days > i64::MAX as i128 {
+            i64::MAX
+        } else if days < i64::MIN as i128 {
+            i64::MIN
+        } else {
+            days as i64
+        }
+    }
+
     /// Builds a [PreciseDuration] from an integer number of seconds and a sub-second
     /// number of zeptoseconds (which may be any value, it is simply added).
     #[must_use]
