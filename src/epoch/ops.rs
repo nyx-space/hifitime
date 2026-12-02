@@ -13,13 +13,10 @@ use core::hash::{Hash, Hasher};
 use core::ops::{Add, AddAssign, Sub, SubAssign};
 
 use crate::{
-    errors::HifitimeError, Duration, DurationTrait, GenericEpoch, Polynomial, PreciseEpoch,
-    TimeScale, Unit, Weekday, NANOSECONDS_PER_DAY,
-    DAYS_PER_WEEK_I64,
+    errors::HifitimeError, Duration, DurationTrait, Epoch, GenericEpoch, Polynomial,
+    PreciseDuration, PreciseEpoch, TimeScale, Unit, Weekday, DAYS_PER_WEEK_I64,
+    NANOSECONDS_PER_DAY,
 };
-
-#[cfg(doc)]
-use crate::Epoch;
 
 #[cfg(not(feature = "std"))]
 #[allow(unused_imports)] // Import is indeed used.
@@ -484,7 +481,7 @@ impl Add<Duration> for PreciseEpoch {
     type Output = Self;
 
     fn add(self, duration: Duration) -> Self {
-        self + crate::PreciseDuration::from(duration)
+        self + PreciseDuration::from(duration)
     }
 }
 
@@ -492,7 +489,7 @@ impl Sub<Duration> for PreciseEpoch {
     type Output = Self;
 
     fn sub(self, duration: Duration) -> Self {
-        self - crate::PreciseDuration::from(duration)
+        self - PreciseDuration::from(duration)
     }
 }
 
@@ -505,6 +502,65 @@ impl AddAssign<Duration> for PreciseEpoch {
 impl SubAssign<Duration> for PreciseEpoch {
     fn sub_assign(&mut self, duration: Duration) {
         *self = *self - duration;
+    }
+}
+
+// Mixed precision arithmetic between epochs: as soon as one of the operands is precise, so is the result.
+// The nanosecond Epoch is promoted losslessly (in its own time scale) before the operation.
+
+impl Add<PreciseDuration> for Epoch {
+    type Output = PreciseEpoch;
+
+    fn add(self, duration: PreciseDuration) -> PreciseEpoch {
+        PreciseEpoch::from(self) + duration
+    }
+}
+
+impl Sub<PreciseDuration> for Epoch {
+    type Output = PreciseEpoch;
+
+    fn sub(self, duration: PreciseDuration) -> PreciseEpoch {
+        PreciseEpoch::from(self) - duration
+    }
+}
+
+impl Sub<Epoch> for PreciseEpoch {
+    type Output = PreciseDuration;
+
+    fn sub(self, other: Epoch) -> PreciseDuration {
+        self - PreciseEpoch::from(other)
+    }
+}
+
+impl Sub<PreciseEpoch> for Epoch {
+    type Output = PreciseDuration;
+
+    fn sub(self, other: PreciseEpoch) -> PreciseDuration {
+        PreciseEpoch::from(self) - other
+    }
+}
+
+impl PartialEq<Epoch> for PreciseEpoch {
+    fn eq(&self, other: &Epoch) -> bool {
+        *self == PreciseEpoch::from(*other)
+    }
+}
+
+impl PartialEq<PreciseEpoch> for Epoch {
+    fn eq(&self, other: &PreciseEpoch) -> bool {
+        PreciseEpoch::from(*self) == *other
+    }
+}
+
+impl PartialOrd<Epoch> for PreciseEpoch {
+    fn partial_cmp(&self, other: &Epoch) -> Option<Ordering> {
+        Some(self.cmp(&PreciseEpoch::from(*other)))
+    }
+}
+
+impl PartialOrd<PreciseEpoch> for Epoch {
+    fn partial_cmp(&self, other: &PreciseEpoch) -> Option<Ordering> {
+        Some(PreciseEpoch::from(*self).cmp(other))
     }
 }
 

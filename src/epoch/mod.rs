@@ -802,7 +802,7 @@ impl<D: DurationTrait> GenericEpoch<D> {
     #[must_use]
     /// Returns `Duration` past the IRNSS (NavIC) Time Epoch.
     /// :rtype: Duration
-    pub fn to_irnss_duration(&self) -> Duration {
+    pub fn to_irnss_duration(&self) -> D {
         self.to_time_scale(TimeScale::IRNSST).duration
     }
 
@@ -861,7 +861,7 @@ impl<D: DurationTrait> GenericEpoch<D> {
     #[must_use]
     /// Returns `Duration` past BDT (BeiDou) time Epoch.
     /// :rtype: Duration
-    pub fn to_bdt_duration(&self) -> Duration {
+    pub fn to_bdt_duration(&self) -> D {
         self.to_tai_duration() - TimeScale::BDT.reference_epoch_tai().duration
     }
 
