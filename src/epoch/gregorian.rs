@@ -22,7 +22,7 @@ use core::str::FromStr;
 
 use crate::epoch::formatting::FractionalDigits;
 
-impl Epoch {
+impl<D: DurationTrait> GenericEpoch<D> {
     const DAYS_FROM_J1900_TO_UNIX_EPOCH: i128 = 25_567;
 
     // Integer civil date conversion adapted from Howard Hinnant's `civil_from_days`
@@ -175,7 +175,7 @@ impl<D: DurationTrait> GenericEpoch<D> {
     /// ```
     pub fn to_gregorian_utc(&self) -> (i32, u8, u8, u8, u8, u8, u32) {
         let ts = TimeScale::UTC;
-        Epoch::compute_gregorian(self.to_duration_in_time_scale(ts).to_duration(), ts)
+        Self::compute_gregorian(self.to_duration_in_time_scale(ts).to_duration(), ts)
     }
 
     #[must_use]
