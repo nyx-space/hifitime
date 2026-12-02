@@ -250,12 +250,18 @@ impl<D: DurationTrait> GenericEpoch<D> {
                     self.duration
                         + D::from_seconds(tai_assumption.leap_seconds(true).unwrap_or(0.0))
                 }
-                TimeScale::GPST => self.duration + TimeScale::GPST.reference_epoch_tai().duration,
-                TimeScale::GST | TimeScale::IRNSST => {
-                    self.duration + TimeScale::GST.reference_epoch_tai().duration
+                TimeScale::GPST => {
+                    self.duration + TimeScale::GPST.reference_epoch_tai().duration.into()
                 }
-                TimeScale::BDT => self.duration + TimeScale::BDT.reference_epoch_tai().duration,
-                TimeScale::QZSST => self.duration + TimeScale::QZSST.reference_epoch_tai().duration,
+                TimeScale::GST | TimeScale::IRNSST => {
+                    self.duration + TimeScale::GST.reference_epoch_tai().duration.into()
+                }
+                TimeScale::BDT => {
+                    self.duration + TimeScale::BDT.reference_epoch_tai().duration.into()
+                }
+                TimeScale::QZSST => {
+                    self.duration + TimeScale::QZSST.reference_epoch_tai().duration.into()
+                }
                 TimeScale::TCG => {
                     // self.duration is TCG duration since the TCG/TT reference epoch.
                     let tcg_since_t77 = self.duration;
@@ -378,16 +384,16 @@ impl<D: DurationTrait> GenericEpoch<D> {
                     prime_epoch_offset - D::from_seconds(epoch.leap_seconds(true).unwrap_or(0.0))
                 }
                 TimeScale::GPST => {
-                    prime_epoch_offset - TimeScale::GPST.reference_epoch_tai().duration
+                    prime_epoch_offset - TimeScale::GPST.reference_epoch_tai().duration.into()
                 }
                 TimeScale::GST | TimeScale::IRNSST => {
-                    prime_epoch_offset - TimeScale::GST.reference_epoch_tai().duration
+                    prime_epoch_offset - TimeScale::GST.reference_epoch_tai().duration.into()
                 }
                 TimeScale::BDT => {
-                    prime_epoch_offset - TimeScale::BDT.reference_epoch_tai().duration
+                    prime_epoch_offset - TimeScale::BDT.reference_epoch_tai().duration.into()
                 }
                 TimeScale::QZSST => {
-                    prime_epoch_offset - TimeScale::QZSST.reference_epoch_tai().duration
+                    prime_epoch_offset - TimeScale::QZSST.reference_epoch_tai().duration.into()
                 }
                 TimeScale::TCG => {
                     // First convert TAI to TT
@@ -862,7 +868,7 @@ impl<D: DurationTrait> GenericEpoch<D> {
     /// Returns `Duration` past BDT (BeiDou) time Epoch.
     /// :rtype: Duration
     pub fn to_bdt_duration(&self) -> D {
-        self.to_tai_duration() - TimeScale::BDT.reference_epoch_tai().duration
+        self.to_tai_duration() - TimeScale::BDT.reference_epoch_tai().duration.into()
     }
 
     #[must_use]

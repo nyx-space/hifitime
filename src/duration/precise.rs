@@ -315,12 +315,6 @@ impl PreciseDuration {
     }
 }
 
-impl From<Duration> for PreciseDuration {
-    fn from(duration: Duration) -> Self {
-        Self::from_duration(duration)
-    }
-}
-
 impl From<Unit> for PreciseDuration {
     fn from(unit: Unit) -> Self {
         Self::from_total_zeptoseconds(Self::zeptoseconds_per_unit(unit))
@@ -363,33 +357,6 @@ impl Neg for PreciseDuration {
         Self {
             zeptoseconds: self.zeptoseconds.saturating_neg(),
         }
-    }
-}
-
-/// Mixed arithmetic: a nanosecond [Duration] is losslessly promoted.
-impl Add<Duration> for PreciseDuration {
-    type Output = Self;
-    fn add(self, rhs: Duration) -> Self {
-        self + Self::from(rhs)
-    }
-}
-
-impl Sub<Duration> for PreciseDuration {
-    type Output = Self;
-    fn sub(self, rhs: Duration) -> Self {
-        self - Self::from(rhs)
-    }
-}
-
-impl AddAssign<Duration> for PreciseDuration {
-    fn add_assign(&mut self, rhs: Duration) {
-        *self = *self + rhs;
-    }
-}
-
-impl SubAssign<Duration> for PreciseDuration {
-    fn sub_assign(&mut self, rhs: Duration) {
-        *self = *self - rhs;
     }
 }
 
@@ -441,15 +408,81 @@ impl Div<i64> for PreciseDuration {
     }
 }
 
+impl From<Duration> for PreciseDuration {
+    fn from(duration: Duration) -> Self {
+        Self::from_duration(duration)
+    }
+}
+
+// Mixed operations are allowed and supported (both ways).
+// Any mixed ops implicitely means Precise precision:
+// nanosecond [Duration]s are losslessly promoted because we use
+// fixed point integer logic.
+
+impl Add<Duration> for PreciseDuration {
+    type Output = Self;
+    fn add(self, rhs: Duration) -> Self {
+        self + Self::from(rhs)
+    }
+}
+
+impl Add<PreciseDuration> for Duration {
+    type Output = PreciseDuration;
+    fn add(self, rhs: PreciseDuration) -> PreciseDuration {
+        PreciseDuration::from(self) + rhs
+    }
+}
+
+impl Sub<Duration> for PreciseDuration {
+    type Output = Self;
+    fn sub(self, rhs: Duration) -> Self {
+        self - Self::from(rhs)
+    }
+}
+
+impl Sub<PreciseDuration> for Duration {
+    type Output = PreciseDuration;
+    fn sub(self, rhs: PreciseDuration) -> PreciseDuration {
+        PreciseDuration::from(self) - rhs
+    }
+}
+
+impl AddAssign<Duration> for PreciseDuration {
+    fn add_assign(&mut self, rhs: Duration) {
+        *self = *self + rhs;
+    }
+}
+
+impl SubAssign<Duration> for PreciseDuration {
+    fn sub_assign(&mut self, rhs: Duration) {
+        *self = *self - rhs;
+    }
+}
+
+// Equality and comparison also work both ways
+// for the same reason.
+
 impl PartialEq<Duration> for PreciseDuration {
     fn eq(&self, other: &Duration) -> bool {
         *self == Self::from(*other)
     }
 }
 
+impl PartialEq<PreciseDuration> for Duration {
+    fn eq(&self, other: &PreciseDuration) -> bool {
+        PreciseDuration::from(*self) == *other
+    }
+}
+
 impl PartialOrd<Duration> for PreciseDuration {
     fn partial_cmp(&self, other: &Duration) -> Option<Ordering> {
         Some(self.cmp(&Self::from(*other)))
+    }
+}
+
+impl PartialOrd<PreciseDuration> for Duration {
+    fn partial_cmp(&self, other: &PreciseDuration) -> Option<Ordering> {
+        Some(PreciseDuration::from(*self).cmp(other))
     }
 }
 
