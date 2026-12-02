@@ -1,12 +1,12 @@
 /*
-* Hifitime
-* Copyright (C) 2017-onward Christopher Rabotin <christopher.rabotin@gmail.com> et al. (cf. https://github.com/nyx-space/hifitime/graphs/contributors)
-* This Source Code Form is subject to the terms of the Mozilla Public
-* License, v. 2.0. If a copy of the MPL was not distributed with this
-* file, You can obtain one at https://mozilla.org/MPL/2.0/.
-*
-* Documentation: https://nyxspace.com/
-*/
+ * Hifitime
+ * Copyright (C) 2017-onward Christopher Rabotin <christopher.rabotin@gmail.com> et al. (cf. https://github.com/nyx-space/hifitime/graphs/contributors)
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
+ *
+ * Documentation: https://nyxspace.com/
+ */
 
 use crate::{HifitimeError, ParsingError};
 
@@ -295,5 +295,17 @@ impl Token {
             Token::WeekdayDecimal => Some(1),
             _ => None,
         }
+    }
+}
+
+/// Hifitime stores epochs with nanosecond resolution, so only the first nine digits of the
+/// fractional seconds are significant. Truncates the provided subsecond digits to nine digits,
+/// but only if all of the discarded bytes are ASCII digits: anything else is left untouched so
+/// that the numerical parser reports it.
+pub(crate) fn truncate_subseconds(digits: &[u8]) -> &[u8] {
+    if digits.len() > 9 && digits[9..].iter().all(u8::is_ascii_digit) {
+        &digits[..9]
+    } else {
+        digits
     }
 }

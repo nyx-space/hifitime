@@ -1,12 +1,12 @@
 /*
-* Hifitime
-* Copyright (C) 2017-onward Christopher Rabotin <christopher.rabotin@gmail.com> et al. (cf. https://github.com/nyx-space/hifitime/graphs/contributors)
-* This Source Code Form is subject to the terms of the Mozilla Public
-* License, v. 2.0. If a copy of the MPL was not distributed with this
-* file, You can obtain one at https://mozilla.org/MPL/2.0/.
-*
-* Documentation: https://nyxspace.com/
-*/
+ * Hifitime
+ * Copyright (C) 2017-onward Christopher Rabotin <christopher.rabotin@gmail.com> et al. (cf. https://github.com/nyx-space/hifitime/graphs/contributors)
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
+ *
+ * Documentation: https://nyxspace.com/
+ */
 
 // Here lives all of the operations on Duration.
 
@@ -133,6 +133,13 @@ impl Mul<f64> for Duration {
             } else {
                 return Duration::MAX;
             }
+        }
+
+        // The scaled factor is still fractional: q is smaller than f64::EPSILON,
+        // or it ran out of digits. Truncating it to an integer would lose most
+        // (or all) of it, whereas the float product is accurate to f64 precision.
+        if new_val.fract() != 0.0 {
+            return Duration::from_total_nanoseconds((self.total_nanoseconds() as f64 * q) as i128);
         }
 
         Duration::from_total_nanoseconds(
