@@ -13,9 +13,10 @@ use crate::errors::DurationError;
 use crate::parser::Token;
 #[allow(unused_imports)]
 use crate::{
-    Duration, DurationTrait, Epoch, GenericEpoch, HifitimeError, ParsingError, TimeScale, Unit,
-    DAYS_PER_YEAR_NLD, HIFITIME_REF_YEAR, NANOSECONDS_PER_DAY, NANOSECONDS_PER_HOUR,
-    NANOSECONDS_PER_MINUTE, NANOSECONDS_PER_SECOND, NANOSECONDS_PER_SECOND_U32,
+    duration::ZS_SUBNANOS_DIGITS, Duration, DurationTrait, Epoch, GenericEpoch, HifitimeError,
+    ParsingError, TimeScale, Unit, DAYS_PER_YEAR_NLD, HIFITIME_REF_YEAR, NANOSECONDS_PER_DAY,
+    NANOSECONDS_PER_HOUR, NANOSECONDS_PER_MINUTE, NANOSECONDS_PER_SECOND,
+    NANOSECONDS_PER_SECOND_U32,
 };
 #[allow(unused_imports)]
 use core::str::FromStr;
@@ -574,23 +575,27 @@ impl<D: DurationTrait> GenericEpoch<D> {
     /// When parsing a [crate::PreciseEpoch], up to 21 digits of subseconds are supported (down to the zeptosecond).
     #[cfg(not(kani))]
     pub fn from_gregorian_str(s_in: &str) -> Result<Self, HifitimeError> {
-        if D::SUBNANOSECOND_DIGITS > 0 {
+        if D::HAS_SUBNANOS {
             if let Some((digits_start, digits_end)) = subnanosecond_digits(s_in) {
                 // Parse the sub-nanosecond digits separately, then parse the rest as usual.
                 let extra = &s_in[digits_start..digits_end];
                 let ndigits = extra.len() as u32;
-                if ndigits > D::SUBNANOSECOND_DIGITS {
+
+                if ndigits > ZS_SUBNANOS_DIGITS {
                     return Err(HifitimeError::Parse {
                         source: ParsingError::ValueError,
                         details: "too many subsecond digits",
                     });
                 }
+
                 let value: u64 =
                     lexical_core::parse(extra.as_bytes()).map_err(|err| HifitimeError::Parse {
                         source: ParsingError::Lexical { err },
                         details: "parsing subnanoseconds",
                     })?;
-                let zeptoseconds = value * 10_u64.pow(D::SUBNANOSECOND_DIGITS - ndigits);
+
+                let zeptoseconds = value * 10_u64.pow(ZS_SUBNANOS_DIGITS - ndigits);
+
                 // Rebuild the string without the extra digits, on the stack to remain no-std compatible.
                 let (head, tail) = (&s_in[..digits_start], &s_in[digits_end..]);
                 let mut buf = [0_u8; 128];

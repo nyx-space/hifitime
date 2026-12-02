@@ -58,9 +58,9 @@ pub trait DurationTrait:
     /// Maximum duration that can be represented
     const MAX: Self;
 
-    /// Number of decimal digits that this representation stores below the nanosecond:
-    /// 0 for [Duration], 12 for [PreciseDuration] (zeptoseconds).
-    const SUBNANOSECOND_DIGITS: u32;
+    /// Describes whether this implementations is limited to 1 nanosecond precision,
+    /// or stores 12 more digits to reach 1 zeptosecond precision.
+    const HAS_SUBNANOS: bool;
 
     /// Converts into a nanosecond [Duration], flooring toward negative infinity
     /// (lossless for [Duration] itself).
@@ -112,7 +112,7 @@ impl DurationTrait for Duration {
     const EPSILON: Self = Duration::EPSILON;
     const MIN: Self = Duration::MIN;
     const MAX: Self = Duration::MAX;
-    const SUBNANOSECOND_DIGITS: u32 = 0;
+    const HAS_SUBNANOS: bool = false;
 
     #[inline]
     fn to_duration(&self) -> Duration {
@@ -180,7 +180,7 @@ impl DurationTrait for PreciseDuration {
     const EPSILON: Self = PreciseDuration::EPSILON;
     const MIN: Self = PreciseDuration::MIN;
     const MAX: Self = PreciseDuration::MAX;
-    const SUBNANOSECOND_DIGITS: u32 = 12;
+    const HAS_SUBNANOS: bool = true;
 
     #[inline]
     fn to_duration(&self) -> Duration {
