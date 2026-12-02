@@ -1041,6 +1041,41 @@ fn test_rfc3339() {
 }
 
 #[test]
+fn test_rfc3339_offset_hours() {
+    use core::str::FromStr;
+    use hifitime::efmt::consts::{RFC3339, RFC3339_FLEX};
+
+    for nanos in [0, 123_456_789] {
+        let local = Epoch::from_gregorian_utc(2024, 6, 1, 12, 0, 0, nanos);
+        for (zone, minutes) in [
+            ("+00:00", 0),
+            ("+05:00", 300),
+            ("+05:30", 330),
+            ("+09:00", 540),
+            ("+10:00", 600),
+            ("+10:30", 630),
+            ("+11:00", 660),
+            ("+12:00", 720),
+            ("+13:00", 780),
+            ("+23:59", 1439),
+            ("-08:00", -480),
+            ("-10:00", -600),
+            ("-10:30", -630),
+            ("-23:59", -1439),
+        ] {
+            let offset = minutes * Unit::Minute;
+            let text = format!("2024-06-01T12:00:00.{nanos:09}{zone}");
+            assert_eq!(Epoch::from_str(&text).unwrap(), local - offset, "{text}");
+
+            for format in [RFC3339, RFC3339_FLEX] {
+                let text = Formatter::with_timezone(local, offset, format).to_string();
+                assert_eq!(Epoch::from_str(&text).unwrap(), local, "{text}");
+            }
+        }
+    }
+}
+
+#[test]
 fn test_format() {
     use core::str::FromStr;
     use hifitime::Epoch;
@@ -2822,4 +2857,64 @@ fn test_gh_210_irnss_time_scale() {
     // The u8 encoding must round trip, and this time scale never uses leap seconds.
     assert_eq!(u8::from(TimeScale::IRNSST), 13);
     assert_eq!(TimeScale::from(13_u8), TimeScale::IRNSST);
+}
+
+#[test]
+fn test_time_of_week_before_reference_epoch() {
+    // The week counter is unsigned, so these epochs saturate to the reference epoch
+    // instead of wrapping around to a week four billion weeks in the future.
+    for epoch in [
+        Epoch::from_gregorian_tai_at_midnight(1899, 12, 1),
+        Epoch::from_gregorian_utc_at_midnight(1979, 12, 1).to_time_scale(TimeScale::GPST),
+        Epoch::from_gpst_nanoseconds(0) - 1.nanoseconds(),
+    ] {
+        assert_eq!(epoch.to_time_of_week(), (0, 0), "{epoch}");
+    }
+    assert_eq!(Epoch::from_gpst_nanoseconds(0).to_time_of_week(), (0, 0));
+    assert_eq!(Epoch::from_gpst_nanoseconds(1).to_time_of_week(), (0, 1));
+}
+
+#[test]
+fn test_parse_more_than_nine_subsecond_digits() {
+    // https://github.com/nyx-space/hifitime/issues/541
+    // Epochs have nanosecond resolution: digits after the ninth one are truncated.
+    use core::str::FromStr;
+    use hifitime::efmt::consts::ISO8601;
+
+    let cases = [
+        ("2023-01-01T00:00:00.123456789 UTC", 123_456_789),
+        ("2023-01-01T00:00:00.1234567891 UTC", 123_456_789),
+        ("2023-01-01T00:00:00.1234567899 UTC", 123_456_789),
+        ("2023-01-01T00:00:00.5000000000 UTC", 500_000_000),
+        ("2023-01-01T00:00:00.1250000000 UTC", 125_000_000),
+        ("2023-01-01T00:00:00.99999999999999999999 UTC", 999_999_999),
+        ("2023-01-01T00:00:00.00000000100000000000 UTC", 1),
+    ];
+
+    for (s, nanos) in cases {
+        let expected = Epoch::from_gregorian_utc(2023, 1, 1, 0, 0, 0, nanos);
+        assert_eq!(Epoch::from_str(s).unwrap(), expected, "from_str: {s}");
+        assert_eq!(
+            Epoch::from_gregorian_str(s).unwrap(),
+            expected,
+            "from_gregorian_str: {s}"
+        );
+        assert_eq!(ISO8601.parse(s).unwrap(), expected, "ISO8601.parse: {s}");
+    }
+
+    // Without a time scale and with a UTC offset.
+    assert_eq!(
+        Epoch::from_str("2023-01-01T00:00:00.5000000000").unwrap(),
+        Epoch::from_gregorian_utc(2023, 1, 1, 0, 0, 0, 500_000_000)
+    );
+    assert_eq!(
+        Epoch::from_str("2022-12-31T17:00:00.1234567891-07:00").unwrap(),
+        Epoch::from_gregorian_utc(2023, 1, 1, 0, 0, 0, 123_456_789)
+    );
+
+    // Only ASCII digits may be discarded: a fullwidth digit after the ninth one is still an error.
+    assert!(Epoch::from_str("2023-01-01T00:00:00.123456789\u{FF11} UTC").is_err());
+    assert!(ISO8601
+        .parse("2023-01-01T00:00:00.123456789\u{FF11} UTC")
+        .is_err());
 }
