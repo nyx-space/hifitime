@@ -754,3 +754,13 @@ fn regression_test_gh_475() {
         .try_truncated_nanoseconds()
         .is_ok());
 }
+
+#[test]
+fn test_mul_f64_tiny_factor() {
+    let hundred_centuries = 100 * Unit::Century; // 3.15576e20 ns
+    assert_eq!(hundred_centuries * 1e-17, 3155.nanoseconds());
+    assert_eq!(hundred_centuries * -1e-17, -3155.nanoseconds());
+    assert_eq!(hundred_centuries * 1e-20, 3.nanoseconds());
+    assert_eq!(Duration::MAX * 1e-22, 10.nanoseconds());
+    assert_eq!(1.seconds() * 1e-17, Duration::ZERO);
+}
