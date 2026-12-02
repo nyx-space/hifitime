@@ -28,6 +28,13 @@ use crate::{Epoch, GenericEpoch, PreciseEpoch};
 ///
 /// The methods of this trait are named after the inherent methods of [Duration] and behave identically
 /// for [Duration]: implementing this trait on [Duration] does not change any of its existing behavior.
+///
+/// # Mixed precision arithmetic
+/// Any implementation can add or subtract a nanosecond [Duration] and keeps its own precision
+/// (`D + Duration -> D`). This is how the time scale constants, which are defined once as nanosecond
+/// [Duration]s and [Epoch]s (e.g. [crate::TimeScale::reference_epoch_tai]), are applied to a [PreciseEpoch]
+/// without any loss: these constants are exact at the nanosecond, so promoting them is lossless.
+/// Hence, there is no need for `.into()` when mixing `D` and [Duration] (which would be ambiguous anyway).
 pub trait DurationTrait:
     Copy
     + Clone
@@ -44,6 +51,10 @@ pub trait DurationTrait:
     + Neg<Output = Self>
     + AddAssign
     + SubAssign
+    + Add<Duration, Output = Self>
+    + Sub<Duration, Output = Self>
+    + AddAssign<Duration>
+    + SubAssign<Duration>
     + From<Duration>
     + Send
     + Sync

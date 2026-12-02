@@ -118,7 +118,10 @@ impl<D: DurationTrait> GenericEpoch<D> {
     #[cfg_attr(kani, kani::requires(days.is_finite()))]
     pub fn from_mjd_in_time_scale(days: f64, time_scale: TimeScale) -> Self {
         Self {
-            duration: (days - MJD_J1900) * Unit::Day - time_scale.gregorian_epoch_offset().into(),
+            // Built in the precision of D (exact w.r.t. the f64 for a PreciseEpoch), then the nanosecond
+            // offset of the time scale is subtracted: `D - Duration -> D`, no conversion needed.
+            duration: D::from_f64(days - MJD_J1900, Unit::Day)
+                - time_scale.gregorian_epoch_offset(),
             time_scale,
         }
     }

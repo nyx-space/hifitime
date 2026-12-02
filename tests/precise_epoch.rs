@@ -169,6 +169,26 @@ fn initializers() {
     // MJD / JDE consistency
     let p = PreciseEpoch::from_mjd_tai(60_000.25);
     assert_eq!(p, PreciseEpoch::from(Epoch::from_mjd_tai(60_000.25)));
+    // In every time scale (the Gregorian offset of the time scale is applied), the MJD initializers agree with Epoch.
+    // An MJD stored in an f64 has a resolution of ~0.6 µs (one ulp of 6e4 days): PreciseEpoch uses the exact value of
+    // that f64, whereas Epoch rounds the intermediate f64 product (a few ns), hence the 1 µs tolerance.
+    let mjd = 60_000.123_456_789;
+    for ts in [
+        TimeScale::TAI,
+        TimeScale::UTC,
+        TimeScale::GPST,
+        TimeScale::GST,
+        TimeScale::BDT,
+    ] {
+        let p = PreciseEpoch::from_mjd_in_time_scale(mjd, ts);
+        let e = Epoch::from_mjd_in_time_scale(mjd, ts);
+        assert_eq!(p.time_scale, ts);
+        assert!(
+            (p - e).abs() < PreciseDuration::from(1.microseconds()),
+            "{ts}: {p} vs {e}"
+        );
+        assert_ne!(p.subnanoseconds(), 0, "{ts}");
+    }
 }
 
 /// Same tests as 1nanosecond epoch, applied to the zeptosecond epoch
