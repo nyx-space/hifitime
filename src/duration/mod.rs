@@ -25,6 +25,12 @@ use core::str::FromStr;
 
 pub mod parse;
 
+mod precise;
+pub use precise::{PreciseDuration, ZEPTOSECONDS_PER_NANOSECOND, ZEPTOSECONDS_PER_SECOND};
+
+mod traits;
+pub use traits::DurationTrait;
+
 #[cfg(feature = "python")]
 mod python;
 
@@ -47,6 +53,10 @@ pub const NANOSECONDS_PER_MINUTE: u64 = 60 * NANOSECONDS_PER_SECOND;
 pub const NANOSECONDS_PER_HOUR: u64 = 60 * NANOSECONDS_PER_MINUTE;
 pub const NANOSECONDS_PER_DAY: u64 = 24 * NANOSECONDS_PER_HOUR;
 pub const NANOSECONDS_PER_CENTURY: u64 = DAYS_PER_CENTURY_U64 * NANOSECONDS_PER_DAY;
+
+/// Number of additional digits stored in the precise (1e-21) implementation
+/// compared to the standard (1e-9) implementation.
+pub(crate) const ZS_SUBNANOS_DIGITS: u32 = 12;
 
 pub mod ops;
 
