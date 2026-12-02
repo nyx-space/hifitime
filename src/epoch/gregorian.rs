@@ -1,16 +1,16 @@
 #[allow(unused_imports)]
 /*
-* Hifitime
-* Copyright (C) 2017-onward Christopher Rabotin <christopher.rabotin@gmail.com> et al. (cf. https://github.com/nyx-space/hifitime/graphs/contributors)
-* This Source Code Form is subject to the terms of the Mozilla Public
-* License, v. 2.0. If a copy of the MPL was not distributed with this
-* file, You can obtain one at https://mozilla.org/MPL/2.0/.
-*
-* Documentation: https://nyxspace.com/
-*/
+ * Hifitime
+ * Copyright (C) 2017-onward Christopher Rabotin <christopher.rabotin@gmail.com> et al. (cf. https://github.com/nyx-space/hifitime/graphs/contributors)
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
+ *
+ * Documentation: https://nyxspace.com/
+ */
 use crate::errors::DurationError;
 #[allow(unused_imports)]
-use crate::parser::Token;
+use crate::parser::{truncate_subseconds, Token};
 #[allow(unused_imports)]
 use crate::{
     duration::ZS_SUBNANOS_DIGITS, Duration, DurationTrait, Epoch, GenericEpoch, HifitimeError,
@@ -675,18 +675,18 @@ impl<D: DurationTrait> GenericEpoch<D> {
                     });
                 }
 
-                match lexical_core::parse(&s.as_bytes()[prev_idx..end_idx]) {
+                let mut digits = &s.as_bytes()[prev_idx..end_idx];
+                if prev_token == Token::Subsecond {
+                    digits = truncate_subseconds(digits);
+                }
+
+                match lexical_core::parse(digits) {
                     Ok(val) => {
                         // Check that this valid is OK for the token we're reading it as.
                         prev_token.value_ok(val)?;
                         // If these are the subseconds, we must convert them to nanoseconds
                         if prev_token == Token::Subsecond {
-                            if end_idx - prev_idx != 9 {
-                                decomposed[pos] =
-                                    val * 10_i32.pow((9 - (end_idx - prev_idx)) as u32);
-                            } else {
-                                decomposed[pos] = val;
-                            }
+                            decomposed[pos] = val * 10_i32.pow((9 - digits.len()) as u32);
                         } else {
                             decomposed[pos] = val
                         }
@@ -700,11 +700,8 @@ impl<D: DurationTrait> GenericEpoch<D> {
                 }
                 prev_idx = idx + 1;
                 // If we are about to parse an hours offset, we need to set the sign now.
-                if cur_token == Token::OffsetHours {
-                    if char == '-' {
-                        offset_sign = -1;
-                    }
-                    prev_idx += char.len_utf8();
+                if cur_token == Token::OffsetHours && char == '-' {
+                    offset_sign = -1;
                 }
             }
         }
@@ -799,10 +796,7 @@ pub const fn is_gregorian_valid(
     } else {
         usual_days_per_month(month)
     };
-    if day > days_per_month {
-        return false;
-    }
-    true
+    day <= days_per_month
 }
 
 /// Years when January had the leap second

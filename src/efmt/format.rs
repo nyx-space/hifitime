@@ -1,18 +1,21 @@
 /*
-* Hifitime
-* Copyright (C) 2017-onward Christopher Rabotin <christopher.rabotin@gmail.com> et al. (cf. https://github.com/nyx-space/hifitime/graphs/contributors)
-* This Source Code Form is subject to the terms of the Mozilla Public
-* License, v. 2.0. If a copy of the MPL was not distributed with this
-* file, You can obtain one at https://mozilla.org/MPL/2.0/.
-*
-* Documentation: https://nyxspace.com/
-*/
+ * Hifitime
+ * Copyright (C) 2017-onward Christopher Rabotin <christopher.rabotin@gmail.com> et al. (cf. https://github.com/nyx-space/hifitime/graphs/contributors)
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
+ *
+ * Documentation: https://nyxspace.com/
+ */
 
 use snafu::ResultExt;
 
 use super::formatter::Item;
 use crate::errors::ParseSnafu;
-use crate::{parser::Token, ParsingError};
+use crate::{
+    parser::{truncate_subseconds, Token},
+    ParsingError,
+};
 use crate::{Epoch, HifitimeError, MonthName, TimeScale, Unit, Weekday};
 use core::fmt;
 use core::str::FromStr;
@@ -353,7 +356,11 @@ impl Format {
                         }
                     }
                     _ => {
-                        match lexical_core::parse(sub_str.as_bytes()) {
+                        let mut digits = sub_str.as_bytes();
+                        if prev_token == Token::Subsecond {
+                            digits = truncate_subseconds(digits);
+                        }
+                        match lexical_core::parse(digits) {
                             Ok(val) => {
                                 // Check that this valid is OK for the token we're reading it as.
                                 prev_token.value_ok(val)?;
@@ -361,12 +368,8 @@ impl Format {
                                     Some(pos) => {
                                         // If these are the subseconds, we must convert them to nanoseconds
                                         if prev_token == Token::Subsecond {
-                                            if end_idx - prev_idx != 9 {
-                                                decomposed[pos] = val
-                                                    * 10_i32.pow((9 - (end_idx - prev_idx)) as u32);
-                                            } else {
-                                                decomposed[pos] = val;
-                                            }
+                                            decomposed[pos] =
+                                                val * 10_i32.pow((9 - digits.len()) as u32);
                                         } else {
                                             decomposed[pos] = val
                                         }

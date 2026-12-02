@@ -1041,6 +1041,41 @@ fn test_rfc3339() {
 }
 
 #[test]
+fn test_rfc3339_offset_hours() {
+    use core::str::FromStr;
+    use hifitime::efmt::consts::{RFC3339, RFC3339_FLEX};
+
+    for nanos in [0, 123_456_789] {
+        let local = Epoch::from_gregorian_utc(2024, 6, 1, 12, 0, 0, nanos);
+        for (zone, minutes) in [
+            ("+00:00", 0),
+            ("+05:00", 300),
+            ("+05:30", 330),
+            ("+09:00", 540),
+            ("+10:00", 600),
+            ("+10:30", 630),
+            ("+11:00", 660),
+            ("+12:00", 720),
+            ("+13:00", 780),
+            ("+23:59", 1439),
+            ("-08:00", -480),
+            ("-10:00", -600),
+            ("-10:30", -630),
+            ("-23:59", -1439),
+        ] {
+            let offset = minutes * Unit::Minute;
+            let text = format!("2024-06-01T12:00:00.{nanos:09}{zone}");
+            assert_eq!(Epoch::from_str(&text).unwrap(), local - offset, "{text}");
+
+            for format in [RFC3339, RFC3339_FLEX] {
+                let text = Formatter::with_timezone(local, offset, format).to_string();
+                assert_eq!(Epoch::from_str(&text).unwrap(), local, "{text}");
+            }
+        }
+    }
+}
+
+#[test]
 fn test_format() {
     use core::str::FromStr;
     use hifitime::Epoch;
@@ -1570,8 +1605,8 @@ fn test_weekday() {
     };
     // J1900 was a monday
     let j1900 = J1900_REF_EPOCH;
-    assert_eq!(j1900.weekday(), Weekday::Monday);
-    permutate_time_scale(j1900, Weekday::Monday);
+    assert_eq!(j1900.weekday(), Weekday::Sunday);
+    permutate_time_scale(j1900, Weekday::Sunday);
     // 1 nanosec into TAI: still a monday
     let j1900_1ns = Epoch::from_gregorian_tai(1900, 01, 01, 0, 0, 0, 1);
     assert_eq!(j1900_1ns.weekday(), Weekday::Monday);
@@ -1582,24 +1617,24 @@ fn test_weekday() {
     permutate_time_scale(j1900_10h_123_ns, Weekday::Monday);
     // Day +1: tuesday
     let j1901 = j1900 + Duration::from_days(1.0);
-    assert_eq!(j1901.weekday(), Weekday::Tuesday);
-    permutate_time_scale(j1901, Weekday::Tuesday);
+    assert_eq!(j1901.weekday(), Weekday::Monday);
+    permutate_time_scale(j1901, Weekday::Monday);
     // 1 ns into tuesday, still a tuesday
     let j1901 = j1901 + Duration::from_nanoseconds(1.0);
-    assert_eq!(j1901.weekday(), Weekday::Tuesday);
-    permutate_time_scale(j1901, Weekday::Tuesday);
+    assert_eq!(j1901.weekday(), Weekday::Monday);
+    permutate_time_scale(j1901, Weekday::Monday);
     // 6 days into TAI was a sunday
     let e = j1900 + Duration::from_days(6.0);
-    assert_eq!(e.weekday(), Weekday::Sunday);
-    permutate_time_scale(e, Weekday::Sunday);
+    assert_eq!(e.weekday(), Weekday::Saturday);
+    permutate_time_scale(e, Weekday::Saturday);
     // 6 days + some tiny offset, still a sunday
     let e = e + Duration::from_nanoseconds(10000.0);
-    assert_eq!(e.weekday(), Weekday::Sunday);
-    permutate_time_scale(e, Weekday::Sunday);
+    assert_eq!(e.weekday(), Weekday::Saturday);
+    permutate_time_scale(e, Weekday::Saturday);
     // 7 days into TAI: back to a monday
     let e = j1900 + Duration::from_days(7.0);
-    assert_eq!(e.weekday(), Weekday::Monday);
-    permutate_time_scale(e, Weekday::Monday);
+    assert_eq!(e.weekday(), Weekday::Sunday);
+    permutate_time_scale(e, Weekday::Sunday);
     // 2022/12/01 was a thursday
     let epoch = Epoch::from_gregorian_utc_at_midnight(2022, 12, 01);
     assert_eq!(epoch.weekday_utc(), Weekday::Thursday);
@@ -1618,6 +1653,30 @@ fn test_weekday() {
 
     let epoch_tai = GST_REF_EPOCH;
     assert_eq!(epoch_tai.weekday(), Weekday::Sunday);
+}
+
+#[test]
+fn test_weekday_near_midnight() {
+    // 2026-10-25 was a Sunday: in its last nanoseconds, the f64 day count rounded up to Monday.
+    let monday = Epoch::from_gregorian_tai_at_midnight(2026, 10, 26);
+    for ns in [1, 100, 1_000] {
+        let sunday = monday - ns * Unit::Nanosecond;
+        assert_eq!(sunday.weekday(), Weekday::Sunday, "{sunday}");
+        assert_eq!(sunday.next(Weekday::Monday), sunday + 1 * Unit::Day);
+    }
+    assert_eq!(monday.weekday(), Weekday::Monday);
+
+    let monday = Epoch::from_gregorian_utc_at_midnight(2026, 10, 26);
+    assert_eq!(
+        (monday - 1 * Unit::Nanosecond).weekday_utc(),
+        Weekday::Sunday
+    );
+    assert_eq!(monday.weekday_utc(), Weekday::Monday);
+
+    // Before 1900-01-01 (a Monday), the duration is negative.
+    let monday = Epoch::from_gregorian_tai_at_midnight(1900, 1, 1);
+    assert_eq!((monday - 1 * Unit::Nanosecond).weekday(), Weekday::Sunday);
+    assert_eq!((monday - 7 * Unit::Day).weekday(), Weekday::Monday);
 }
 
 #[test]
@@ -1956,6 +2015,13 @@ fn test_epoch_formatter() {
     let fmt_iso_ord = Formatter::new(bday, Format::from_str("%j").unwrap());
     assert_eq!(format!("{fmt_iso_ord}"), "060");
 
+    // The last nanosecond of a day stays on that day.
+    let new_years_eve = Epoch::from_gregorian_utc(2026, 12, 31, 23, 59, 59, 999_999_999);
+    let fmt_iso_ord = Formatter::new(new_years_eve, ISO8601_ORDINAL);
+    assert_eq!(format!("{fmt_iso_ord}"), "2026-365");
+    let fmt_iso_ord = Formatter::new(new_years_eve - 1 * Unit::Day, ISO8601_ORDINAL);
+    assert_eq!(format!("{fmt_iso_ord}"), "2026-364");
+
     let fmt_iso = Formatter::new(bday, ISO8601);
     assert_eq!(format!("{fmt_iso}"), format!("{bday}"));
 
@@ -2260,6 +2326,31 @@ fn regression_test_gh_317() {
             .unwrap(),
         nanos
     );
+}
+
+#[test]
+fn mjd_calendar_reference() {
+    let constructors: [(TimeScale, fn(f64) -> Epoch); 6] = [
+        (TimeScale::TAI, Epoch::from_mjd_tai),
+        (TimeScale::UTC, Epoch::from_mjd_utc),
+        (TimeScale::GPST, Epoch::from_mjd_gpst),
+        (TimeScale::QZSST, Epoch::from_mjd_qzsst),
+        (TimeScale::GST, Epoch::from_mjd_gst),
+        (TimeScale::BDT, Epoch::from_mjd_bdt),
+    ];
+
+    for (time_scale, from_mjd) in constructors {
+        for (days, year, month, day, hour) in [
+            (60_310.0, 2024, 1, 1, 0),
+            (60_310.5, 2024, 1, 1, 12),
+            (44_244.0, 1980, 1, 6, 0),
+            (0.0, 1858, 11, 17, 0),
+        ] {
+            let expected = Epoch::from_gregorian(year, month, day, hour, 0, 0, 0, time_scale);
+            assert_eq!(from_mjd(days), expected, "{time_scale} MJD {days}");
+            assert_eq!(Epoch::from_mjd_in_time_scale(days, time_scale), expected);
+        }
+    }
 }
 
 #[cfg(feature = "std")]
@@ -2701,4 +2792,129 @@ fn tcl_tl_round_trip() {
             assert_eq!(Epoch::from_str(&format!("{tcl}")).unwrap(), tcl);
         }
     }
+}
+
+#[test]
+fn test_gh_210_irnss_time_scale() {
+    use hifitime::{TimeScale, Unit};
+
+    // The IRNSS (NavIC) system time starts on 1999 August 22nd at midnight IRNSST, which is
+    // 13 leap seconds ahead of UTC, i.e. 1999-08-21T23:59:47 UTC.
+    // cf. ISRO IRNSS SPS ICD v1.1 and RINEX 4.00 section 4.1.6.
+    let irnss_epoch = TimeScale::IRNSST.reference_epoch();
+    assert_eq!(
+        irnss_epoch,
+        Epoch::from_gregorian_utc(1999, 8, 21, 23, 59, 47, 0)
+    );
+
+    // IRNSS week zero starts at the first GPS week roll-over, i.e. 1024 weeks after the GPS epoch.
+    assert_eq!(
+        irnss_epoch - TimeScale::GPST.reference_epoch(),
+        1024.0 * Unit::Week
+    );
+
+    // IRNSST runs 19 seconds behind TAI, like GPS time, and therefore never counts leap seconds.
+    assert!(TimeScale::IRNSST.is_gnss());
+    assert!(!TimeScale::IRNSST.uses_leap_seconds());
+    assert!((irnss_epoch.to_tai_duration().to_seconds() - 3_144_268_819.0).abs() < 1e-9);
+
+    // Conversions must be lossless in both directions.
+    let epoch = Epoch::from_gregorian_utc(2026, 11, 6, 12, 34, 56, 789);
+    let irnss = epoch.to_time_scale(TimeScale::IRNSST);
+    assert_eq!(irnss.time_scale, TimeScale::IRNSST);
+    assert_eq!(irnss.to_tai_duration(), epoch.to_tai_duration());
+    assert_eq!(irnss.to_irnss_duration(), irnss.duration);
+    assert!(
+        (irnss.to_irnss_seconds() - (irnss.to_tai_seconds() - 3_144_268_819.0)).abs() < 1e-6,
+        "IRNSST must be a constant 19 second offset from TAI"
+    );
+
+    // The generic initializers must agree with the reference epoch conversions.
+    assert_eq!(
+        Epoch::from_duration(Duration::ZERO, TimeScale::IRNSST),
+        irnss_epoch
+    );
+
+    // The accessors must agree with the duration of the epoch in its own time scale.
+    assert!((irnss.to_irnss_days() - irnss.duration.to_unit(Unit::Day)).abs() < 1e-12);
+    let nanos = irnss.to_irnss_nanoseconds().unwrap();
+    assert_eq!(
+        Epoch::from_duration(Duration::from_parts(0, nanos), TimeScale::IRNSST),
+        irnss
+    );
+
+    // IRNSST and GST share the same reference epoch, so the MJD and JDE initializers
+    // must describe the same instant in both time scales.
+    assert_eq!(
+        Epoch::from_mjd_in_time_scale(60_310.5, TimeScale::IRNSST),
+        Epoch::from_mjd_gst(60_310.5)
+    );
+    assert_eq!(
+        Epoch::from_jde_in_time_scale(60_310.5 + 2_400_000.5, TimeScale::IRNSST),
+        Epoch::from_jde_gst(60_310.5 + 2_400_000.5)
+    );
+
+    // The u8 encoding must round trip, and this time scale never uses leap seconds.
+    assert_eq!(u8::from(TimeScale::IRNSST), 13);
+    assert_eq!(TimeScale::from(13_u8), TimeScale::IRNSST);
+}
+
+#[test]
+fn test_time_of_week_before_reference_epoch() {
+    // The week counter is unsigned, so these epochs saturate to the reference epoch
+    // instead of wrapping around to a week four billion weeks in the future.
+    for epoch in [
+        Epoch::from_gregorian_tai_at_midnight(1899, 12, 1),
+        Epoch::from_gregorian_utc_at_midnight(1979, 12, 1).to_time_scale(TimeScale::GPST),
+        Epoch::from_gpst_nanoseconds(0) - 1.nanoseconds(),
+    ] {
+        assert_eq!(epoch.to_time_of_week(), (0, 0), "{epoch}");
+    }
+    assert_eq!(Epoch::from_gpst_nanoseconds(0).to_time_of_week(), (0, 0));
+    assert_eq!(Epoch::from_gpst_nanoseconds(1).to_time_of_week(), (0, 1));
+}
+
+#[test]
+fn test_parse_more_than_nine_subsecond_digits() {
+    // https://github.com/nyx-space/hifitime/issues/541
+    // Epochs have nanosecond resolution: digits after the ninth one are truncated.
+    use core::str::FromStr;
+    use hifitime::efmt::consts::ISO8601;
+
+    let cases = [
+        ("2023-01-01T00:00:00.123456789 UTC", 123_456_789),
+        ("2023-01-01T00:00:00.1234567891 UTC", 123_456_789),
+        ("2023-01-01T00:00:00.1234567899 UTC", 123_456_789),
+        ("2023-01-01T00:00:00.5000000000 UTC", 500_000_000),
+        ("2023-01-01T00:00:00.1250000000 UTC", 125_000_000),
+        ("2023-01-01T00:00:00.99999999999999999999 UTC", 999_999_999),
+        ("2023-01-01T00:00:00.00000000100000000000 UTC", 1),
+    ];
+
+    for (s, nanos) in cases {
+        let expected = Epoch::from_gregorian_utc(2023, 1, 1, 0, 0, 0, nanos);
+        assert_eq!(Epoch::from_str(s).unwrap(), expected, "from_str: {s}");
+        assert_eq!(
+            Epoch::from_gregorian_str(s).unwrap(),
+            expected,
+            "from_gregorian_str: {s}"
+        );
+        assert_eq!(ISO8601.parse(s).unwrap(), expected, "ISO8601.parse: {s}");
+    }
+
+    // Without a time scale and with a UTC offset.
+    assert_eq!(
+        Epoch::from_str("2023-01-01T00:00:00.5000000000").unwrap(),
+        Epoch::from_gregorian_utc(2023, 1, 1, 0, 0, 0, 500_000_000)
+    );
+    assert_eq!(
+        Epoch::from_str("2022-12-31T17:00:00.1234567891-07:00").unwrap(),
+        Epoch::from_gregorian_utc(2023, 1, 1, 0, 0, 0, 123_456_789)
+    );
+
+    // Only ASCII digits may be discarded: a fullwidth digit after the ninth one is still an error.
+    assert!(Epoch::from_str("2023-01-01T00:00:00.123456789\u{FF11} UTC").is_err());
+    assert!(ISO8601
+        .parse("2023-01-01T00:00:00.123456789\u{FF11} UTC")
+        .is_err());
 }

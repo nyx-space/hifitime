@@ -1,12 +1,12 @@
 /*
-* Hifitime
-* Copyright (C) 2017-onward Christopher Rabotin <christopher.rabotin@gmail.com> et al. (cf. https://github.com/nyx-space/hifitime/graphs/contributors)
-* This Source Code Form is subject to the terms of the Mozilla Public
-* License, v. 2.0. If a copy of the MPL was not distributed with this
-* file, You can obtain one at https://mozilla.org/MPL/2.0/.
-*
-* Documentation: https://nyxspace.com/
-*/
+ * Hifitime
+ * Copyright (C) 2017-onward Christopher Rabotin <christopher.rabotin@gmail.com> et al. (cf. https://github.com/nyx-space/hifitime/graphs/contributors)
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
+ *
+ * Documentation: https://nyxspace.com/
+ */
 
 // Here lives all of the operations on Duration.
 
@@ -135,6 +135,13 @@ impl Mul<f64> for Duration {
             }
         }
 
+        // The scaled factor is still fractional: q is smaller than f64::EPSILON,
+        // or it ran out of digits. Truncating it to an integer would lose most
+        // (or all) of it, whereas the float product is accurate to f64 precision.
+        if new_val.fract() != 0.0 {
+            return Duration::from_total_nanoseconds((self.total_nanoseconds() as f64 * q) as i128);
+        }
+
         Duration::from_total_nanoseconds(
             self.total_nanoseconds()
                 .saturating_mul(new_val as i128)
@@ -153,61 +160,32 @@ impl Add for Duration {
     /// ## Examples
     /// + `Duration { centuries: 0, nanoseconds: 1 }` is a positive duration of zero centuries and one nanosecond.
     /// + `Duration { centuries: -1, nanoseconds: 1 }` is a negative duration representing "one century before zero minus one nanosecond"
-    #[allow(clippy::absurd_extreme_comparisons)]
-    fn add(mut self, mut rhs: Self) -> Self {
+    fn add(mut self, mut rhs: Self) -> Duration {
         // Ensure that the durations are normalized to avoid extra logic to handle under/overflows
         self.normalize();
         rhs.normalize();
 
-        // Check that the addition fits in an i16
-        match self.centuries.checked_add(rhs.centuries) {
-            None => {
-                // Overflowed, so we've hit the bound.
-                if self.centuries < 0 {
-                    // We've hit the negative bound, so return MIN.
-                    return Self::MIN;
-                } else {
-                    // We've hit the positive bound, so return MAX.
-                    return Self::MAX;
-                }
-            }
-            Some(centuries) => {
-                self.centuries = centuries;
-            }
+        // Widen the century addition so that its direction is still known
+        // when the result exceeds the Duration bounds.
+        let mut centuries = i32::from(self.centuries) + i32::from(rhs.centuries);
+        let mut nanoseconds = self.nanoseconds + rhs.nanoseconds;
+
+        // Carry any full century in the nanoseconds into the centuries count.
+        if nanoseconds >= NANOSECONDS_PER_CENTURY {
+            centuries += 1;
+            nanoseconds -= NANOSECONDS_PER_CENTURY;
         }
 
-        if self.centuries == Self::MIN.centuries && self.nanoseconds < Self::MIN.nanoseconds {
-            // Then we do the operation backward
-            match self
-                .nanoseconds
-                .checked_sub(NANOSECONDS_PER_CENTURY - rhs.nanoseconds)
-            {
-                Some(nanos) => self.nanoseconds = nanos,
-                None => {
-                    self.centuries += 1; // Safe because we're at the MIN
-                    self.nanoseconds = rhs.nanoseconds
-                }
-            }
+        if centuries > i32::from(i16::MAX) {
+            Self::MAX
+        } else if centuries < i32::from(i16::MIN) {
+            Self::MIN
         } else {
-            match self.nanoseconds.checked_add(rhs.nanoseconds) {
-                Some(nanoseconds) => self.nanoseconds = nanoseconds,
-                None => {
-                    // Rare case where somehow the input data was not normalized. So let's normalize it and call add again.
-                    let mut rhs = rhs;
-                    rhs.normalize();
-
-                    match self.centuries.checked_add(rhs.centuries) {
-                        None => return Self::MAX,
-                        Some(centuries) => self.centuries = centuries,
-                    };
-                    // Now it will fit!
-                    self.nanoseconds += rhs.nanoseconds;
-                }
+            Self {
+                centuries: centuries as i16,
+                nanoseconds,
             }
         }
-
-        self.normalize();
-        self
     }
 }
 

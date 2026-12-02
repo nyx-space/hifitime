@@ -1,12 +1,12 @@
 /*
-* Hifitime
-* Copyright (C) 2017-onward Christopher Rabotin <christopher.rabotin@gmail.com> et al. (cf. https://github.com/nyx-space/hifitime/graphs/contributors)
-* This Source Code Form is subject to the terms of the Mozilla Public
-* License, v. 2.0. If a copy of the MPL was not distributed with this
-* file, You can obtain one at https://mozilla.org/MPL/2.0/.
-*
-* Documentation: https://nyxspace.com/
-*/
+ * Hifitime
+ * Copyright (C) 2017-onward Christopher Rabotin <christopher.rabotin@gmail.com> et al. (cf. https://github.com/nyx-space/hifitime/graphs/contributors)
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
+ *
+ * Documentation: https://nyxspace.com/
+ */
 
 // Here lives all of the formal verification for Duration.
 
@@ -128,10 +128,9 @@ fn verify_approx() {
     let _ = callee.approx();
 }
 
-// Duration::decompose proof_for_contract — verified at 524s with cvc5.
+// Duration::decompose proof_for_contract.
 // Required by stub_verified(decompose) callers.
 #[kani::proof_for_contract(Duration::decompose)]
-#[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
 fn kani_harness_decompose() {
     let callee: Duration = kani::any();
     let _ = callee.decompose();

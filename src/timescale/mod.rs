@@ -1,12 +1,12 @@
 /*
-* Hifitime
-* Copyright (C) 2017-onward Christopher Rabotin <christopher.rabotin@gmail.com> et al. (cf. https://github.com/nyx-space/hifitime/graphs/contributors)
-* This Source Code Form is subject to the terms of the Mozilla Public
-* License, v. 2.0. If a copy of the MPL was not distributed with this
-* file, You can obtain one at https://mozilla.org/MPL/2.0/.
-*
-* Documentation: https://nyxspace.com/
-*/
+ * Hifitime
+ * Copyright (C) 2017-onward Christopher Rabotin <christopher.rabotin@gmail.com> et al. (cf. https://github.com/nyx-space/hifitime/graphs/contributors)
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
+ *
+ * Documentation: https://nyxspace.com/
+ */
 
 #[cfg(feature = "python")]
 use pyo3::prelude::*;
@@ -27,26 +27,26 @@ use crate::{Duration, Epoch, Unit, SECONDS_PER_DAY};
 /// The J1900 reference epoch (1900-01-01 at noon) TAI.
 pub const J1900_REF_EPOCH: Epoch = Epoch {
     duration: Duration {
-        centuries: 0,
-        nanoseconds: 43200000000000,
+        centuries: -1,
+        nanoseconds: 3155716800000000000,
     },
-    time_scale: TimeScale::TAI,
+    time_scale: TimeScale::TT,
 };
 
-/// The J2000 reference epoch (2000-01-01 at midnight) TAI.
+/// The J2000 reference epoch (2000-01-01 at noon) TAI.
 /// |UTC - TAI| = XX Leap Seconds on that day.
 pub const J2000_REF_EPOCH: Epoch = Epoch {
     duration: Duration {
-        centuries: 1,
-        nanoseconds: 43200000000000,
+        centuries: 0,
+        nanoseconds: 3155716800000000000,
     },
-    time_scale: TimeScale::TAI,
+    time_scale: TimeScale::TT,
 };
 
-pub const GPST_REF_EPOCH: Epoch = Epoch::from_tai_duration(Duration {
-    centuries: 0,
-    nanoseconds: 2_524_953_619_000_000_000, // XXX
-});
+/// The GPS reference epoch of 1980-01-06T00:00:00 GPST, expressed in TAI.
+///
+/// This is the same instant as the reference epoch of [`TimeScale::GPST`].
+pub const GPST_REF_EPOCH: Epoch = TimeScale::GPST.reference_epoch_tai();
 pub const SECONDS_GPS_TAI_OFFSET: f64 = 2_524_953_619.0;
 pub const SECONDS_GPS_TAI_OFFSET_I64: i64 = 2_524_953_619;
 pub const DAYS_GPS_TAI_OFFSET: f64 = SECONDS_GPS_TAI_OFFSET / SECONDS_PER_DAY;
@@ -56,20 +56,18 @@ pub const QZSST_REF_EPOCH: Epoch = GPST_REF_EPOCH;
 
 /// GST (Galileo) reference epoch is 13 seconds before 1999 August 21 UTC at midnight.
 /// |UTC - TAI| = XX Leap Seconds on that day.
-pub const GST_REF_EPOCH: Epoch = Epoch::from_tai_duration(Duration {
-    centuries: 0,
-    nanoseconds: 3_144_268_819_000_000_000, // 3_144_268_800_000_000_000,
-});
+///
+/// This is the same instant as the reference epoch of [`TimeScale::GST`].
+pub const GST_REF_EPOCH: Epoch = TimeScale::GST.reference_epoch_tai();
 pub const SECONDS_GST_TAI_OFFSET: f64 = 3_144_268_819.0;
 pub const SECONDS_GST_TAI_OFFSET_I64: i64 = 3_144_268_819;
 
 /// BDT(BeiDou): 2005 Dec 31st Midnight
 /// BDT (BeiDou) reference epoch is 2005 December 31st UTC at midnight. **This time scale is synchronized with UTC.**
 /// |UTC - TAI| = XX Leap Seconds on that day.
-pub const BDT_REF_EPOCH: Epoch = Epoch::from_tai_duration(Duration {
-    centuries: 1,
-    nanoseconds: 189_302_433_000_000_000, //189_302_400_000_000_000,
-});
+///
+/// This is the same instant as the reference epoch of [`TimeScale::BDT`].
+pub const BDT_REF_EPOCH: Epoch = TimeScale::BDT.reference_epoch_tai();
 pub const SECONDS_BDT_TAI_OFFSET: f64 = 3_345_062_433.0;
 pub const SECONDS_BDT_TAI_OFFSET_I64: i64 = 3_345_062_433;
 
@@ -107,6 +105,12 @@ pub enum TimeScale {
     BDT,
     /// QZSS Time scale has the same properties as GPST but with dedicated clocks
     QZSST,
+    /// IRNSS (NavIC) Time scale: the reference epoch is 1999 August 22nd at midnight IRNSST, i.e.
+    /// 1024 weeks after the GPS reference epoch, and IRNSST is 19 seconds ahead of TAI, so this
+    /// time scale does not take leap seconds into account. The IRNSST reference epoch is strictly
+    /// identical to the GST reference epoch.
+    /// cf. <https://www.isro.gov.in/media_isro/pdf/SateliteNavigation/irnss_sps_icd_version1.1-2017.pdf>
+    IRNSST,
     /// Geocentric Coordinate Time
     TCG,
     /// Barycentric Coordinate Time
@@ -139,6 +143,7 @@ impl Default for TimeScale {
 impl TimeScale {
     pub(crate) const fn formatted_len(&self) -> usize {
         match &self {
+            Self::IRNSST => 6,
             Self::QZSST => 5,
             Self::GPST => 4,
             Self::TAI
@@ -155,15 +160,33 @@ impl TimeScale {
 
     /// Returns true if Self is based off a GNSS constellation
     pub const fn is_gnss(&self) -> bool {
-        matches!(self, Self::GPST | Self::GST | Self::BDT | Self::QZSST)
+        matches!(
+            self,
+            Self::GPST | Self::GST | Self::BDT | Self::QZSST | Self::IRNSST
+        )
     }
 
-    /// Returns this time scale's reference epoch: Time Scale initialization date,
-    /// expressed as an Epoch in TAI
+    /// Returns this time scale's reference epoch: the time scale initialization date, expressed as
+    /// an Epoch in that time scale (hence with a zero duration).
+    ///
+    /// Use [`Epoch::to_tai_duration`] to compare it with an instant in TAI, as done by the
+    /// `GPST_REF_EPOCH` and other reference epoch constants.
     pub const fn reference_epoch(self) -> Epoch {
         Epoch {
             duration: Duration::ZERO,
             time_scale: self,
+        }
+    }
+
+    /// Returns this time scale's reference epoch, expressed as an Epoch in TAI.
+    ///
+    /// Unlike [`Self::reference_epoch`], the returned epoch is directly usable in TAI arithmetic:
+    /// it does not need to be converted, which would otherwise recurse back into the conversion
+    /// that needs the reference epoch in the first place.
+    pub const fn reference_epoch_tai(self) -> Epoch {
+        Epoch {
+            duration: self.prime_epoch_offset(),
+            time_scale: TimeScale::TAI,
         }
     }
 
@@ -183,7 +206,7 @@ impl TimeScale {
                 centuries: 0,
                 nanoseconds: 2_524_953_619_000_000_000,
             },
-            TimeScale::GST => Duration {
+            TimeScale::GST | TimeScale::IRNSST => Duration {
                 centuries: 0,
                 nanoseconds: 3_144_268_819_000_000_000,
             },
@@ -226,7 +249,7 @@ impl TimeScale {
 }
 
 /// Allows conversion of a TimeSystem into a u8
-/// Mapping: TAI: 0; TT: 1; ET: 2; TDB: 3; UTC: 4; GPST: 5; GST: 6; BDT: 7; QZSST: 8; TCG: 9; TCB: 10;
+/// Mapping: TAI: 0; TT: 1; ET: 2; TDB: 3; UTC: 4; GPST: 5; GST: 6; BDT: 7; QZSST: 8; TCG: 9; TCB: 10; TL: 11; TCL: 12; IRNSST: 13;
 impl From<TimeScale> for u8 {
     fn from(ts: TimeScale) -> Self {
         match ts {
@@ -243,12 +266,13 @@ impl From<TimeScale> for u8 {
             TimeScale::TCB => 10,
             TimeScale::TL => 11,
             TimeScale::TCL => 12,
+            TimeScale::IRNSST => 13,
         }
     }
 }
 
 /// Allows conversion of a u8 into a TimeSystem.
-/// Mapping: 1: TT; 2: ET; 3: TDB; 4: UTC; 5: GPST; 6: GST; 7: BDT; 8: QZSST; 9: TCG; 10: TCB; anything else: TAI
+/// Mapping: 1: TT; 2: ET; 3: TDB; 4: UTC; 5: GPST; 6: GST; 7: BDT; 8: QZSST; 9: TCG; 10: TCB; 11: TL; 12: TCL; 13: IRNSST; anything else: TAI
 impl From<u8> for TimeScale {
     fn from(val: u8) -> Self {
         match val {
@@ -264,6 +288,7 @@ impl From<u8> for TimeScale {
             10 => Self::TCB,
             11 => Self::TL,
             12 => Self::TCL,
+            13 => Self::IRNSST,
             _ => Self::TAI,
         }
     }
@@ -288,8 +313,8 @@ mod ut_timescale {
         for ts_u8 in 0..u8::MAX {
             let ts = TimeScale::from(ts_u8);
             let ts_u8_back: u8 = ts.into();
-            // If the u8 is greater than 10, it isn't valid and necessarily encoded as TAI.
-            if ts_u8 < 13 {
+            // If the u8 is greater than 13, it isn't valid and necessarily encoded as TAI.
+            if ts_u8 < 14 {
                 assert_eq!(ts_u8_back, ts_u8, "got {ts_u8_back} want {ts_u8}");
             } else {
                 assert_eq!(ts, TimeScale::TAI);

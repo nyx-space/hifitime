@@ -1,12 +1,12 @@
 /*
-* Hifitime
-* Copyright (C) 2017-onward Christopher Rabotin <christopher.rabotin@gmail.com> et al. (cf. https://github.com/nyx-space/hifitime/graphs/contributors)
-* This Source Code Form is subject to the terms of the Mozilla Public
-* License, v. 2.0. If a copy of the MPL was not distributed with this
-* file, You can obtain one at https://mozilla.org/MPL/2.0/.
-*
-* Documentation: https://nyxspace.com/
-*/
+ * Hifitime
+ * Copyright (C) 2017-onward Christopher Rabotin <christopher.rabotin@gmail.com> et al. (cf. https://github.com/nyx-space/hifitime/graphs/contributors)
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
+ *
+ * Documentation: https://nyxspace.com/
+ */
 
 use core::cmp::{Ord, Ordering, PartialEq, PartialOrd};
 use core::hash::{Hash, Hasher};
@@ -15,6 +15,7 @@ use core::ops::{Add, AddAssign, Sub, SubAssign};
 use crate::{
     errors::HifitimeError, Duration, DurationTrait, GenericEpoch, Polynomial, PreciseEpoch,
     TimeScale, Unit, Weekday, NANOSECONDS_PER_DAY,
+    DAYS_PER_WEEK_I64,
 };
 
 #[cfg(doc)]
@@ -24,8 +25,7 @@ use crate::Epoch;
 #[allow(unused_imports)] // Import is indeed used.
 use num_traits::Float;
 
-use super::rem_euclid_f64;
-
+#[cfg_attr(feature = "python", pymethods)]
 impl<D: DurationTrait> GenericEpoch<D> {
     /// Returns the minimum of the two epochs.
     ///
@@ -147,9 +147,15 @@ impl<D: DurationTrait> GenericEpoch<D> {
     /// Converts this epoch into the time of week, represented as a rolling week counter into that time scale
     /// and the number of nanoseconds elapsed in current week (since closest Sunday midnight).
     /// This is usually how GNSS receivers describe a timestamp.
+    ///
+    /// The week counter is unsigned: an epoch before the reference epoch of its time scale
+    /// has no time of week and saturates to `(0, 0)`, i.e. the reference epoch itself.
     /// :rtype: tuple
     pub fn to_time_of_week(&self) -> (u32, u64) {
-        let total_nanoseconds = self.duration.to_duration().total_nanoseconds();
+        let total_nanoseconds = self.duration.total_nanoseconds();
+        if total_nanoseconds < 0 {
+            return (0, 0);
+        }
         let weeks = total_nanoseconds / NANOSECONDS_PER_DAY as i128 / Weekday::DAYS_PER_WEEK_I128;
         // elapsed nanoseconds in current week:
         //   remove previously determined nb of weeks
@@ -275,13 +281,9 @@ impl<D: DurationTrait> GenericEpoch<D> {
     /// :type time_scale: TimeScale
     /// :rtype: Weekday
     pub fn weekday_in_time_scale(&self, time_scale: TimeScale) -> Weekday {
-        (rem_euclid_f64(
-            self.to_duration_in_time_scale(time_scale)
-                .to_unit(Unit::Day),
-            Weekday::DAYS_PER_WEEK,
-        )
-        .floor() as u8)
-            .into()
+        // Count whole days with integers: in f64, the last nanoseconds of a day round up to the next day.
+        let days = self.to_duration_in_time_scale(time_scale).whole_days();
+        (days.rem_euclid(DAYS_PER_WEEK_I64) as u8).into()
     }
 
     #[must_use]

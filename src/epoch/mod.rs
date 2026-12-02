@@ -1,12 +1,12 @@
 /*
-* Hifitime
-* Copyright (C) 2017-onward Christopher Rabotin <christopher.rabotin@gmail.com> et al. (cf. https://github.com/nyx-space/hifitime/graphs/contributors)
-* This Source Code Form is subject to the terms of the Mozilla Public
-* License, v. 2.0. If a copy of the MPL was not distributed with this
-* file, You can obtain one at https://mozilla.org/MPL/2.0/.
-*
-* Documentation: https://nyxspace.com/
-*/
+ * Hifitime
+ * Copyright (C) 2017-onward Christopher Rabotin <christopher.rabotin@gmail.com> et al. (cf. https://github.com/nyx-space/hifitime/graphs/contributors)
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
+ *
+ * Documentation: https://nyxspace.com/
+ */
 mod formatting;
 mod gregorian;
 pub mod initializers;
@@ -38,8 +38,8 @@ use crate::timescale::tcl::{
     tt_since_t77_to_tcl_since_t77,
 };
 use crate::{
-    HifitimeError, MonthName, TimeScale, TimeUnits, BDT_REF_EPOCH, ET_EPOCH_S, GPST_REF_EPOCH,
-    GST_REF_EPOCH, MJD_J1900, MJD_OFFSET, QZSST_REF_EPOCH, UNIX_REF_EPOCH,
+    HifitimeError, MonthName, TimeScale, TimeUnits, ET_EPOCH_S, MJD_J1900, MJD_OFFSET,
+    UNIX_REF_EPOCH,
 };
 #[allow(unused_imports)]
 use core::str::FromStr;
@@ -250,10 +250,12 @@ impl<D: DurationTrait> GenericEpoch<D> {
                     self.duration
                         + D::from_seconds(tai_assumption.leap_seconds(true).unwrap_or(0.0))
                 }
-                TimeScale::GPST => self.duration + D::from(GPST_REF_EPOCH.to_tai_duration()),
-                TimeScale::GST => self.duration + D::from(GST_REF_EPOCH.to_tai_duration()),
-                TimeScale::BDT => self.duration + D::from(BDT_REF_EPOCH.to_tai_duration()),
-                TimeScale::QZSST => self.duration + D::from(QZSST_REF_EPOCH.to_tai_duration()),
+                TimeScale::GPST => self.duration + TimeScale::GPST.reference_epoch_tai().duration,
+                TimeScale::GST | TimeScale::IRNSST => {
+                    self.duration + TimeScale::GST.reference_epoch_tai().duration
+                }
+                TimeScale::BDT => self.duration + TimeScale::BDT.reference_epoch_tai().duration,
+                TimeScale::QZSST => self.duration + TimeScale::QZSST.reference_epoch_tai().duration,
                 TimeScale::TCG => {
                     // self.duration is TCG duration since the TCG/TT reference epoch.
                     let tcg_since_t77 = self.duration;
@@ -375,10 +377,18 @@ impl<D: DurationTrait> GenericEpoch<D> {
                     // TAI = UTC + leap_seconds <=> UTC = TAI - leap_seconds
                     prime_epoch_offset - D::from_seconds(epoch.leap_seconds(true).unwrap_or(0.0))
                 }
-                TimeScale::GPST => prime_epoch_offset - D::from(GPST_REF_EPOCH.to_tai_duration()),
-                TimeScale::GST => prime_epoch_offset - D::from(GST_REF_EPOCH.to_tai_duration()),
-                TimeScale::BDT => prime_epoch_offset - D::from(BDT_REF_EPOCH.to_tai_duration()),
-                TimeScale::QZSST => prime_epoch_offset - D::from(QZSST_REF_EPOCH.to_tai_duration()),
+                TimeScale::GPST => {
+                    prime_epoch_offset - TimeScale::GPST.reference_epoch_tai().duration
+                }
+                TimeScale::GST | TimeScale::IRNSST => {
+                    prime_epoch_offset - TimeScale::GST.reference_epoch_tai().duration
+                }
+                TimeScale::BDT => {
+                    prime_epoch_offset - TimeScale::BDT.reference_epoch_tai().duration
+                }
+                TimeScale::QZSST => {
+                    prime_epoch_offset - TimeScale::QZSST.reference_epoch_tai().duration
+                }
                 TimeScale::TCG => {
                     // First convert TAI to TT
                     let tt_duration = prime_epoch_offset + tt_offset;
@@ -783,6 +793,34 @@ impl<D: DurationTrait> GenericEpoch<D> {
     }
 
     #[must_use]
+    /// Returns seconds past the IRNSS (NavIC) Time Epoch, defined as 1999 August 22nd at midnight IRNSST.
+    /// :rtype: float
+    pub fn to_irnss_seconds(&self) -> f64 {
+        self.to_irnss_duration().to_seconds()
+    }
+
+    #[must_use]
+    /// Returns `Duration` past the IRNSS (NavIC) Time Epoch.
+    /// :rtype: Duration
+    pub fn to_irnss_duration(&self) -> Duration {
+        self.to_time_scale(TimeScale::IRNSST).duration
+    }
+
+    /// Returns nanoseconds past the IRNSS (NavIC) Time Epoch.
+    /// NOTE: This function will return an error if the centuries past IRNSST time are not zero.
+    /// :rtype: int
+    pub fn to_irnss_nanoseconds(&self) -> Result<u64, HifitimeError> {
+        self.to_nanoseconds_in_time_scale(TimeScale::IRNSST)
+    }
+
+    #[must_use]
+    /// Returns days past the IRNSS (NavIC) Time Epoch.
+    /// :rtype: float
+    pub fn to_irnss_days(&self) -> f64 {
+        self.to_irnss_duration().to_unit(Unit::Day)
+    }
+
+    #[must_use]
     /// Returns seconds past GST (Galileo) Time Epoch
     /// :rtype: float
     pub fn to_gst_seconds(&self) -> f64 {
@@ -823,8 +861,8 @@ impl<D: DurationTrait> GenericEpoch<D> {
     #[must_use]
     /// Returns `Duration` past BDT (BeiDou) time Epoch.
     /// :rtype: Duration
-    pub fn to_bdt_duration(&self) -> D {
-        self.to_tai_duration() - D::from(BDT_REF_EPOCH.to_tai_duration())
+    pub fn to_bdt_duration(&self) -> Duration {
+        self.to_tai_duration() - TimeScale::BDT.reference_epoch_tai().duration
     }
 
     #[must_use]
@@ -1211,9 +1249,12 @@ impl<D: DurationTrait> FromStr for GenericEpoch<D> {
                 },
                 "MJD" => match ts {
                     TimeScale::TAI => Ok(Self::from_mjd_tai(value)),
-                    TimeScale::UTC | TimeScale::GPST | TimeScale::BDT | TimeScale::GST => {
-                        Ok(Self::from_mjd_in_time_scale(value, ts))
-                    }
+                    TimeScale::UTC
+                    | TimeScale::GPST
+                    | TimeScale::BDT
+                    | TimeScale::GST
+                    | TimeScale::QZSST
+                    | TimeScale::IRNSST => Ok(Self::from_mjd_in_time_scale(value, ts)),
                     _ => Err(HifitimeError::Parse {
                         source: ParsingError::UnsupportedTimeSystem,
                         details: "for Modified Julian Date",
@@ -1232,15 +1273,6 @@ impl<D: DurationTrait> FromStr for GenericEpoch<D> {
                 }),
             }
         }
-    }
-}
-
-fn rem_euclid_f64(lhs: f64, rhs: f64) -> f64 {
-    let r = lhs % rhs;
-    if r < 0.0 {
-        r + rhs.abs()
-    } else {
-        r
     }
 }
 
@@ -1280,19 +1312,5 @@ mod ut_epoch {
         assert_eq!(content, serde_json::to_string(&e).unwrap());
         let parsed: Epoch = serde_json::from_str(content).unwrap();
         assert_eq!(e, parsed);
-    }
-}
-
-#[cfg(kani)]
-#[allow(non_snake_case)]
-mod kani_harnesses {
-    use super::*;
-
-    #[kani::proof]
-    fn kani_harness_rem_euclid_f64() {
-        let lhs: f64 = kani::any();
-        let rhs: f64 = kani::any();
-        kani::assume(lhs.is_finite() && rhs.is_finite() && rhs != 0.0);
-        let _ = rem_euclid_f64(lhs, rhs);
     }
 }
