@@ -297,3 +297,15 @@ impl Token {
         }
     }
 }
+
+/// Hifitime stores epochs with nanosecond resolution, so only the first nine digits of the
+/// fractional seconds are significant. Truncates the provided subsecond digits to nine digits,
+/// but only if all of the discarded bytes are ASCII digits: anything else is left untouched so
+/// that the numerical parser reports it.
+pub(crate) fn truncate_subseconds(digits: &[u8]) -> &[u8] {
+    if digits.len() > 9 && digits[9..].iter().all(u8::is_ascii_digit) {
+        &digits[..9]
+    } else {
+        digits
+    }
+}

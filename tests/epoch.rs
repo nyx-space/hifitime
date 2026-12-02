@@ -2773,3 +2773,48 @@ fn test_time_of_week_before_reference_epoch() {
     assert_eq!(Epoch::from_gpst_nanoseconds(0).to_time_of_week(), (0, 0));
     assert_eq!(Epoch::from_gpst_nanoseconds(1).to_time_of_week(), (0, 1));
 }
+
+#[test]
+fn test_parse_more_than_nine_subsecond_digits() {
+    // https://github.com/nyx-space/hifitime/issues/541
+    // Epochs have nanosecond resolution: digits after the ninth one are truncated.
+    use core::str::FromStr;
+    use hifitime::efmt::consts::ISO8601;
+
+    let cases = [
+        ("2023-01-01T00:00:00.123456789 UTC", 123_456_789),
+        ("2023-01-01T00:00:00.1234567891 UTC", 123_456_789),
+        ("2023-01-01T00:00:00.1234567899 UTC", 123_456_789),
+        ("2023-01-01T00:00:00.5000000000 UTC", 500_000_000),
+        ("2023-01-01T00:00:00.1250000000 UTC", 125_000_000),
+        ("2023-01-01T00:00:00.99999999999999999999 UTC", 999_999_999),
+        ("2023-01-01T00:00:00.00000000100000000000 UTC", 1),
+    ];
+
+    for (s, nanos) in cases {
+        let expected = Epoch::from_gregorian_utc(2023, 1, 1, 0, 0, 0, nanos);
+        assert_eq!(Epoch::from_str(s).unwrap(), expected, "from_str: {s}");
+        assert_eq!(
+            Epoch::from_gregorian_str(s).unwrap(),
+            expected,
+            "from_gregorian_str: {s}"
+        );
+        assert_eq!(ISO8601.parse(s).unwrap(), expected, "ISO8601.parse: {s}");
+    }
+
+    // Without a time scale and with a UTC offset.
+    assert_eq!(
+        Epoch::from_str("2023-01-01T00:00:00.5000000000").unwrap(),
+        Epoch::from_gregorian_utc(2023, 1, 1, 0, 0, 0, 500_000_000)
+    );
+    assert_eq!(
+        Epoch::from_str("2022-12-31T17:00:00.1234567891-07:00").unwrap(),
+        Epoch::from_gregorian_utc(2023, 1, 1, 0, 0, 0, 123_456_789)
+    );
+
+    // Only ASCII digits may be discarded: a fullwidth digit after the ninth one is still an error.
+    assert!(Epoch::from_str("2023-01-01T00:00:00.123456789\u{FF11} UTC").is_err());
+    assert!(ISO8601
+        .parse("2023-01-01T00:00:00.123456789\u{FF11} UTC")
+        .is_err());
+}

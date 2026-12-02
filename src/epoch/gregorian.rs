@@ -10,7 +10,7 @@
 */
 use crate::errors::DurationError;
 #[allow(unused_imports)]
-use crate::parser::Token;
+use crate::parser::{truncate_subseconds, Token};
 #[allow(unused_imports)]
 use crate::{
     Duration, Epoch, HifitimeError, ParsingError, TimeScale, Unit, DAYS_PER_YEAR_NLD,
@@ -597,18 +597,18 @@ impl Epoch {
                     });
                 }
 
-                match lexical_core::parse(&s.as_bytes()[prev_idx..end_idx]) {
+                let mut digits = &s.as_bytes()[prev_idx..end_idx];
+                if prev_token == Token::Subsecond {
+                    digits = truncate_subseconds(digits);
+                }
+
+                match lexical_core::parse(digits) {
                     Ok(val) => {
                         // Check that this valid is OK for the token we're reading it as.
                         prev_token.value_ok(val)?;
                         // If these are the subseconds, we must convert them to nanoseconds
                         if prev_token == Token::Subsecond {
-                            if end_idx - prev_idx != 9 {
-                                decomposed[pos] =
-                                    val * 10_i32.pow((9 - (end_idx - prev_idx)) as u32);
-                            } else {
-                                decomposed[pos] = val;
-                            }
+                            decomposed[pos] = val * 10_i32.pow((9 - digits.len()) as u32);
                         } else {
                             decomposed[pos] = val
                         }
