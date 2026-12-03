@@ -3008,3 +3008,60 @@ fn test_parse_more_than_nine_subsecond_digits() {
         .parse("2023-01-01T00:00:00.123456789\u{FF11} UTC")
         .is_err());
 }
+
+/// TT, TCG and TCB all read 1977-01-01T00:00:32.184 at T0 = 1977-01-01T00:00:00 TAI
+/// (IAU 1991 Resolution A4, 2000 Resolution B1.9, 2006 Resolution B3).
+#[test]
+fn regression_test_gh_542_relativistic_calendar_at_t0() {
+    use core::str::FromStr;
+
+    let t0_tai = Epoch::from_gregorian_tai_at_midnight(1977, 1, 1);
+
+    for ts in [TimeScale::TT, TimeScale::TCG] {
+        let t0 = t0_tai.to_time_scale(ts);
+        assert_eq!(
+            format!("{t0}"),
+            format!("1977-01-01T00:00:32.184000000 {ts}")
+        );
+        assert_eq!(t0.to_gregorian(ts), (1977, 1, 1, 0, 0, 32, 184_000_000));
+        assert_eq!(
+            Epoch::from_gregorian(1977, 1, 1, 0, 0, 32, 184_000_000, ts),
+            t0,
+            "{ts}"
+        );
+        assert_eq!(
+            Epoch::from_str(&format!("1977-01-01T00:00:32.184 {ts}"))
+                .unwrap()
+                .to_time_scale(TimeScale::TAI),
+            t0_tai,
+            "{ts}"
+        );
+        // The modified Julian date initializer uses the same calendar (f64 days, hence 1 ns).
+        let mjd = Epoch::from_mjd_in_time_scale(43_144.0, ts) + 32.184 * Unit::Second;
+        assert!((mjd - t0).abs() <= Unit::Nanosecond, "{ts}: {mjd}");
+    }
+
+    // TCG - TT = LG / (1 - LG) * (TT - T0), with LG = 6.969290134e-10: at J2000 TT, TT - T0 is
+    // 725803167.816 s, so TCG - TT = 0.50583328602 s. The rate is applied in f64, hence 1 ns.
+    let j2000_tcg =
+        Epoch::from_gregorian(2000, 1, 1, 12, 0, 0, 0, TimeScale::TT).to_time_scale(TimeScale::TCG);
+    let expected = Epoch::from_gregorian(2000, 1, 1, 12, 0, 0, 505_833_286, TimeScale::TCG);
+    assert!(
+        (j2000_tcg - expected).abs() <= Unit::Nanosecond,
+        "{j2000_tcg} != {expected}"
+    );
+
+    // TDB = TCB - LB * (TCB - T0) + TDB0, with TDB0 = -65.5 us: at T0, where TCB reads
+    // 1977-01-01T00:00:32.184, TDB reads 1977-01-01T00:00:32.1839345. This holds regardless
+    // of the TDB - TT model, unlike the TCB reading at T0 itself.
+    let tdb = Epoch::from_gregorian(1977, 1, 1, 0, 0, 32, 183_934_500, TimeScale::TDB);
+    assert_eq!(
+        format!("{}", tdb.to_time_scale(TimeScale::TCB)),
+        "1977-01-01T00:00:32.184000000 TCB"
+    );
+    assert_eq!(
+        Epoch::from_gregorian(1977, 1, 1, 0, 0, 32, 184_000_000, TimeScale::TCB)
+            .to_time_scale(TimeScale::TDB),
+        tdb
+    );
+}
