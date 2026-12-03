@@ -174,7 +174,7 @@ impl Epoch {
         // shifts every rebuilt epoch by exactly 32 s, the seconds part of the reference epoch.
         // Every other time scale has a civil, whole-minute reference epoch, so its Julian date
         // uses the Gregorian (minute aligned) offset; this is the fix for gh-533.
-        let reference_epoch_offset = if time_scale.is_gnss() {
+        let reference_epoch_offset = if time_scale.is_relativistic() {
             time_scale.prime_epoch_offset()
         } else {
             time_scale.gregorian_epoch_offset()
