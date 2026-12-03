@@ -237,6 +237,12 @@ impl TimeScale {
 
         prime_offset - prime_offset.subdivision(Unit::Second).unwrap()
     }
+
+    /// Returns true if this timescale variant is a relativitic timescale.
+    /// Relativistic time scales are defined with respect to TT and not TAI.
+    pub const fn is_relativistic(&self) -> bool {
+        matches!(self, Self::TCG | Self::TCB | Self::TL | Self::TCL)
+    }
 }
 
 #[cfg_attr(feature = "python", pymethods)]
