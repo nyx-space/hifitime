@@ -463,12 +463,13 @@ mod tests {
             TimeSeries::inclusive(start, start + 12 * Unit::Hour, 2 * Unit::Hour),
             TimeSeries::exclusive(start, start + 90 * Unit::Minute, 1 * Unit::Hour),
         ] {
-            let expected: Vec<Epoch> = times.clone().collect();
-            let mut epochs = vec![start; times.len()];
-            for (i, epoch) in times.enumerate() {
+            // Fixed backing array: these tests also run without `std`.
+            let mut storage = [start; 8];
+            let epochs = &mut storage[..times.len()];
+            for (i, epoch) in times.clone().enumerate() {
                 epochs[i] = epoch;
             }
-            assert_eq!(epochs, expected);
+            assert!(times.eq(epochs.iter().copied()));
         }
     }
 
