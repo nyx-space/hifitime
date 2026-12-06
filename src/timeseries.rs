@@ -443,6 +443,18 @@ mod tests {
     }
 
     #[test]
+    fn len_after_exhausting_from_back() {
+        let start = Epoch::from_gregorian_utc_at_midnight(2020, 1, 1);
+        let mut times = TimeSeries::exclusive(start, start + 4 * Unit::Hour, 1 * Unit::Hour);
+        while times.next_back().is_some() {}
+        // `next_back` advances the counter even when it returns `None`,
+        // so the counter ends past the total and `len()` must clamp to zero.
+        assert!(times.next_back().is_none());
+        assert_eq!(times.len(), 0);
+        assert_eq!(times.size_hint(), (0, Some(0)));
+    }
+
+    #[test]
     fn ts_over_leap_second() {
         let start = Epoch::from_gregorian_utc(2016, 12, 31, 23, 59, 59, 0);
         let end = start + Unit::Second * 5;
