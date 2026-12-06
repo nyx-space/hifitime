@@ -455,6 +455,24 @@ mod tests {
     }
 
     #[test]
+    fn len_sizes_a_buffer_filled_by_index() {
+        // Preallocating from `len()` and filling by index panicked with
+        // "index out of bounds" when `len()` undercounted the epochs.
+        let start = Epoch::from_gregorian_utc_at_midnight(2020, 1, 1);
+        for times in [
+            TimeSeries::inclusive(start, start + 12 * Unit::Hour, 2 * Unit::Hour),
+            TimeSeries::exclusive(start, start + 90 * Unit::Minute, 1 * Unit::Hour),
+        ] {
+            let expected: Vec<Epoch> = times.clone().collect();
+            let mut epochs = vec![start; times.len()];
+            for (i, epoch) in times.enumerate() {
+                epochs[i] = epoch;
+            }
+            assert_eq!(epochs, expected);
+        }
+    }
+
+    #[test]
     fn ts_over_leap_second() {
         let start = Epoch::from_gregorian_utc(2016, 12, 31, 23, 59, 59, 0);
         let end = start + Unit::Second * 5;
