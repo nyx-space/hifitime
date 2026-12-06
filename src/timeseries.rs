@@ -294,7 +294,8 @@ impl Iterator for TimeSeries {
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
-        (self.len(), Some(self.len() + 1))
+        let len = self.len();
+        (len, (len != usize::MAX).then_some(len))
     }
 }
 
@@ -320,18 +321,22 @@ where
     TimeSeries: Iterator,
 {
     fn len(&self) -> usize {
-        let approx = (self.duration.to_seconds() / self.step.to_seconds()).abs();
-        if self.incl {
-            if approx.ceil() >= usize::MAX as f64 {
-                usize::MAX
-            } else {
-                approx.ceil() as usize
-            }
-        } else if approx.floor() >= usize::MAX as f64 {
-            usize::MAX
-        } else {
-            approx.floor() as usize
+        let duration = self.duration.total_nanoseconds();
+        let step = self.step.total_nanoseconds();
+        if duration < 0 || (duration == 0 && !self.incl) {
+            return 0;
         }
+        if step <= 0 {
+            // The offset never passes the end: this series does not terminate.
+            return usize::MAX;
+        }
+        let total = if self.incl {
+            duration / step + 1
+        } else {
+            // Ceiling division: a partial last step still yields an epoch.
+            (duration + step - 1) / step
+        };
+        usize::try_from((total - i128::from(self.cur)).max(0)).unwrap_or(usize::MAX)
     }
 }
 
@@ -404,14 +409,68 @@ mod tests {
         let steps = 1_000_000_000;
         let end = start + steps * step; // This is 500 ms later
         let times = TimeSeries::exclusive(start, end, step);
-        // For an _exclusive_ time series, we skip the last item, so it's steps minus one
-        assert_eq!(times.len(), steps as usize - 1);
-        assert_eq!(times.len(), times.size_hint().0);
-
-        // For an _inclusive_ time series, we skip the last item, so it's the steps count
-        let times = TimeSeries::inclusive(start, end, step);
+        // An _exclusive_ time series skips the end epoch, so it's the steps count
         assert_eq!(times.len(), steps as usize);
         assert_eq!(times.len(), times.size_hint().0);
+
+        // An _inclusive_ time series also yields the end epoch, so it's one more
+        let times = TimeSeries::inclusive(start, end, step);
+        assert_eq!(times.len(), steps as usize + 1);
+        assert_eq!(times.len(), times.size_hint().0);
+    }
+
+    #[test]
+    fn len_matches_remaining_items() {
+        let start = Epoch::from_gregorian_utc_at_midnight(2020, 1, 1);
+        let step = 1 * Unit::Hour;
+        // Whole number of steps, partial last step, empty and reversed bounds.
+        for minutes in [0, 30, 60, 90, 240, -60] {
+            let end = start + minutes * Unit::Minute;
+            for mut times in [
+                TimeSeries::exclusive(start, end, step),
+                TimeSeries::inclusive(start, end, step),
+            ] {
+                loop {
+                    let len = times.len();
+                    assert_eq!(times.size_hint(), (len, Some(len)));
+                    assert_eq!(len, times.clone().count(), "{times}");
+                    if times.next().is_none() {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn len_after_exhausting_from_back() {
+        let start = Epoch::from_gregorian_utc_at_midnight(2020, 1, 1);
+        let mut times = TimeSeries::exclusive(start, start + 4 * Unit::Hour, 1 * Unit::Hour);
+        while times.next_back().is_some() {}
+        // `next_back` advances the counter even when it returns `None`,
+        // so the counter ends past the total and `len()` must clamp to zero.
+        assert!(times.next_back().is_none());
+        assert_eq!(times.len(), 0);
+        assert_eq!(times.size_hint(), (0, Some(0)));
+    }
+
+    #[test]
+    fn len_sizes_a_buffer_filled_by_index() {
+        // Preallocating from `len()` and filling by index panicked with
+        // "index out of bounds" when `len()` undercounted the epochs.
+        let start = Epoch::from_gregorian_utc_at_midnight(2020, 1, 1);
+        for times in [
+            TimeSeries::inclusive(start, start + 12 * Unit::Hour, 2 * Unit::Hour),
+            TimeSeries::exclusive(start, start + 90 * Unit::Minute, 1 * Unit::Hour),
+        ] {
+            // Fixed backing array: these tests also run without `std`.
+            let mut storage = [start; 8];
+            let epochs = &mut storage[..times.len()];
+            for (i, epoch) in times.clone().enumerate() {
+                epochs[i] = epoch;
+            }
+            assert!(times.eq(epochs.iter().copied()));
+        }
     }
 
     #[test]
