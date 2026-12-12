@@ -206,7 +206,10 @@ impl Format {
                 || reached_fixed_length
             {
                 // If we've found the second separator of the previous token, let's simply increment the start index of the next substring.
+                // A character the current token could hold is never that separator: on the last
+                // character of the string, `idx == prev_idx` also means a one character token.
                 if idx == prev_idx
+                    && !(cur_token.is_numeric() && char.is_numeric())
                     && (prev_item.second_sep_char.is_none() || prev_item.second_sep_char_is(char))
                     && !reached_fixed_length
                 {
