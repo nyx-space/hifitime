@@ -229,15 +229,17 @@ impl Format {
                         })?;
                     }
                     break;
-                } else if char == 'Z' {
-                    // This is a single character to represent UTC
-                    // UTC is the default time scale, so we don't need to do anything.
-                    break;
                 }
+                // `Z` stands for UTC, which is the default time scale, but the token in
+                // front of it still has to be parsed before the loop ends.
+                let at_zulu = char == 'Z';
+
                 prev_item = cur_item;
                 prev_token = cur_token;
 
-                let end_idx = if reached_fixed_length {
+                let end_idx = if at_zulu {
+                    idx
+                } else if reached_fixed_length {
                     // Advance the token, unless we're at the end of the tokens.
                     if cur_item_idx < self.num_items {
                         cur_item_idx += 1;
@@ -393,6 +395,10 @@ impl Format {
                             }
                         }
                     }
+                }
+
+                if at_zulu {
+                    break;
                 }
 
                 prev_idx = idx + 1;

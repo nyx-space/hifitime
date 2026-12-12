@@ -30,11 +30,25 @@ fn epoch_parse_with_format() {
 
     assert_eq!(RFC3339.parse("2015-02-07T11:22:33.0 UTC").unwrap(), e);
 
-    assert!(RFC3339.parse("2018-02-13T23:08:32Z").is_ok());
+    assert_eq!(
+        RFC3339.parse("2018-02-13T23:08:32Z").unwrap(),
+        Epoch::from_gregorian_utc_hms(2018, 2, 13, 23, 8, 32)
+    );
 
-    assert!(RFC3339.parse("2018-02-13T23:08:32.123Z").is_ok());
+    assert_eq!(
+        RFC3339.parse("2018-02-13T23:08:32.123Z").unwrap(),
+        Epoch::from_gregorian_utc(2018, 2, 13, 23, 8, 32, 123_000_000)
+    );
 
-    assert!(RFC3339.parse("2018-02-13T23:08:32.123456983Z").is_ok());
+    assert_eq!(
+        RFC3339.parse("2018-02-13T23:08:32.123456983Z").unwrap(),
+        Epoch::from_gregorian_utc(2018, 2, 13, 23, 8, 32, 123_456_983)
+    );
+
+    assert_eq!(
+        ISO8601.parse("2018-02-13T23:08:32.123456983Z").unwrap(),
+        Epoch::from_gregorian_utc(2018, 2, 13, 23, 8, 32, 123_456_983)
+    );
 
     assert_eq!(
         ISO8601_ORDINAL
