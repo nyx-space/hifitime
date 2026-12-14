@@ -339,3 +339,23 @@ fn weekday_decimal_parse_rejects_out_of_range() {
         "expected a ValueError, got {err:?}"
     );
 }
+
+#[test]
+fn rfc3339_parse_numeric_offset() {
+    // https://github.com/nyx-space/hifitime/issues/552
+    let e = Epoch::from_gregorian_utc(2018, 2, 13, 23, 8, 32, 500_000_000);
+    for text in [
+        "2018-02-13T23:08:32.5+00:00",
+        "2018-02-14T04:38:32.5+05:30",
+        "2018-02-13T15:08:32.5-08:00",
+        "2018-02-13T19:38:32.5-03:30",
+    ] {
+        assert_eq!(RFC3339.parse(text).unwrap(), e, "{text}");
+    }
+
+    // RFC3339.parse reads what Formatter writes with RFC3339.
+    for minutes in [0, 330, -480, -210] {
+        let text = Formatter::with_timezone(e, minutes * Unit::Minute, RFC3339).to_string();
+        assert_eq!(RFC3339.parse(&text).unwrap(), e, "{text}");
+    }
+}
