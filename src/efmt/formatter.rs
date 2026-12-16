@@ -148,7 +148,7 @@ impl fmt::Display for Formatter {
                     }
                     Token::YearShort => {
                         write_sep(f, i, &self.format)?;
-                        write!(f, "{y:02}")?
+                        write!(f, "{:02}", y.rem_euclid(100))?
                     }
                     Token::Month => {
                         write_sep(f, i, &self.format)?;

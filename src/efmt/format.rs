@@ -232,15 +232,17 @@ impl Format {
                         })?;
                     }
                     break;
-                } else if char == 'Z' {
-                    // This is a single character to represent UTC
-                    // UTC is the default time scale, so we don't need to do anything.
-                    break;
                 }
+                // `Z` stands for UTC, which is the default time scale, but the token in
+                // front of it still has to be parsed before the loop ends.
+                let at_zulu = char == 'Z';
+
                 prev_item = cur_item;
                 prev_token = cur_token;
 
-                let end_idx = if reached_fixed_length {
+                let end_idx = if at_zulu {
+                    idx
+                } else if reached_fixed_length {
                     // Advance the token, unless we're at the end of the tokens.
                     if cur_item_idx < self.num_items {
                         cur_item_idx += 1;
@@ -398,9 +400,16 @@ impl Format {
                     }
                 }
 
+                if at_zulu {
+                    break;
+                }
+
                 prev_idx = idx + 1;
-                // If we are about to parse an hours offset, we need to set the sign now.
-                if cur_token == Token::OffsetHours {
+                if prev_token == Token::OffsetHours {
+                    // The offset minutes follow the offset hours, as in `+05:30`.
+                    cur_token = Token::OffsetMinutes;
+                } else if cur_token == Token::OffsetHours {
+                    // If we are about to parse an hours offset, we need to set the sign now.
                     let sign_idx = if reached_fixed_length { idx + 1 } else { idx };
                     if sign_idx < s.len()
                         && s.is_char_boundary(sign_idx)
@@ -408,7 +417,9 @@ impl Format {
                     {
                         offset_sign = -1;
                     }
-                    prev_idx += 1;
+                    // Skip the sign. When the sign ended the previous value, `prev_idx`
+                    // already points past it.
+                    prev_idx = sign_idx + 1;
                 }
             }
         }
