@@ -117,7 +117,7 @@ jobs:
             python3 -m virtualenv .venv
             source .venv/bin/activate
             pip install hifitime --no-index --find-links dist --force-reinstall
-            pip install pytest
+            pip install pytest packaging
             pytest
       - name: pytest
         if: ${{ matrix.platform.target != 'x86_64' && matrix.platform.target != 'x86' && matrix.platform.target != 'aarch64'}}
@@ -132,7 +132,7 @@ jobs:
             set -e
             python3 -m virtualenv .venv
             source .venv/bin/activate
-            pip install pytest
+            pip install pytest packaging
             pip install hifitime --find-links dist --force-reinstall
             pytest
 
