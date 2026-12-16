@@ -113,7 +113,7 @@ jobs:
           options: -v ${{ github.workspace }}:/io -w /io
           run: |
             set -e
-            apk add py3-pip py3-virtualenv
+            apk add py3-pip py3-virtualenv py3-packaging
             python3 -m virtualenv .venv
             source .venv/bin/activate
             pip install hifitime --no-index --find-links dist --force-reinstall
@@ -127,7 +127,7 @@ jobs:
           distro: alpine_latest
           githubToken: ${{ github.token }}
           install: |
-            apk add py3-virtualenv
+            apk add py3-virtualenv py3-packaging
           run: |
             set -e
             python3 -m virtualenv .venv
