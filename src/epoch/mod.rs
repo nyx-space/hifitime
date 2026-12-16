@@ -145,7 +145,7 @@ impl Epoch {
         // (like Rev<L>) are not supported. A future `while let` rewrite would enable
         // annotation, but requires quantifier support for a meaningful invariant.
         for leap_second in provider.rev() {
-            if self.to_tai_duration().to_seconds() >= leap_second.timestamp_tai_s
+            if self.to_tai_duration() >= Unit::Second * leap_second.timestamp_tai_s
                 && (!iers_only || leap_second.announced_by_iers)
             {
                 return Some(leap_second.delta_at);
