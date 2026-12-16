@@ -402,8 +402,11 @@ impl Format {
                 }
 
                 prev_idx = idx + 1;
-                // If we are about to parse an hours offset, we need to set the sign now.
-                if cur_token == Token::OffsetHours {
+                if prev_token == Token::OffsetHours {
+                    // The offset minutes follow the offset hours, as in `+05:30`.
+                    cur_token = Token::OffsetMinutes;
+                } else if cur_token == Token::OffsetHours {
+                    // If we are about to parse an hours offset, we need to set the sign now.
                     let sign_idx = if reached_fixed_length { idx + 1 } else { idx };
                     if sign_idx < s.len()
                         && s.is_char_boundary(sign_idx)
@@ -411,7 +414,9 @@ impl Format {
                     {
                         offset_sign = -1;
                     }
-                    prev_idx += 1;
+                    // Skip the sign. When the sign ended the previous value, `prev_idx`
+                    // already points past it.
+                    prev_idx = sign_idx + 1;
                 }
             }
         }

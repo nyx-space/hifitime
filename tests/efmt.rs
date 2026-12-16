@@ -1,9 +1,9 @@
+use core::str::FromStr;
 use hifitime::efmt::consts::*;
 use hifitime::prelude::*;
 
 #[test]
 fn epoch_parse_with_format() {
-    use core::str::FromStr;
     let e = Epoch::from_gregorian_utc_hms(2015, 2, 7, 11, 22, 33);
 
     assert_eq!(
@@ -264,7 +264,6 @@ fn regression_test_gh_246() {
 
 #[test]
 fn weekday_only_format_does_not_panic() {
-    use core::str::FromStr;
     let e = Epoch::from_gregorian_utc_at_midnight(2026, 7, 29); // Wednesday
 
     // `%A`/`%a` alone previously reached `unreachable!()`.
@@ -293,7 +292,6 @@ fn weekday_decimal_parse_roundtrips() {
     );
 
     // Self-consistency: the formatter emits the `%w` value the parser reads back.
-    use core::str::FromStr;
     let fmt = "%w %Y-%m-%d";
     let formatted = Formatter::new(wednesday, Format::from_str(fmt).unwrap()).to_string();
     assert_eq!(formatted, "3 2026-07-29");
@@ -355,8 +353,26 @@ fn weekday_decimal_parse_rejects_out_of_range() {
 }
 
 #[test]
+fn regression_gh552_rfc3339_parse_numeric_offset() {
+    let e = Epoch::from_gregorian_utc(2018, 2, 13, 23, 8, 32, 500_000_000);
+    for text in [
+        "2018-02-13T23:08:32.5+00:00",
+        "2018-02-14T04:38:32.5+05:30",
+        "2018-02-13T15:08:32.5-08:00",
+        "2018-02-13T19:38:32.5-03:30",
+    ] {
+        assert_eq!(RFC3339.parse(text).unwrap(), e, "{text}");
+    }
+
+    // RFC3339.parse reads what Formatter writes with RFC3339.
+    for minutes in [0, 330, -480, -210] {
+        let text = Formatter::with_timezone(e, minutes * Unit::Minute, RFC3339).to_string();
+        assert_eq!(RFC3339.parse(&text).unwrap(), e, "{text}");
+    }
+}
+
+#[test]
 fn short_year_formats_on_two_digits() {
-    use core::str::FromStr;
     let e = Epoch::from_gregorian_utc_hms(2015, 2, 7, 11, 22, 33);
     let fmt = Format::from_str("%a, %d %b %y %H:%M:%S").unwrap();
 
