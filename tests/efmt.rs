@@ -339,3 +339,24 @@ fn weekday_decimal_parse_rejects_out_of_range() {
         "expected a ValueError, got {err:?}"
     );
 }
+
+#[test]
+fn short_year_formats_on_two_digits() {
+    use core::str::FromStr;
+    let e = Epoch::from_gregorian_utc_hms(2015, 2, 7, 11, 22, 33);
+    let fmt = Format::from_str("%a, %d %b %y %H:%M:%S").unwrap();
+
+    // `%y` is the year on two digits, so 2015 is written as `15`.
+    let formatted = Formatter::new(e, fmt).to_string();
+    assert_eq!(formatted, "Sat, 07 Feb 15 11:22:33");
+
+    // The parser reads `%y` as a year after 2000, so the output reads back to the same epoch.
+    assert_eq!(Epoch::from_str_with_format(&formatted, fmt).unwrap(), e);
+
+    // Zero-padded for the first years of the century.
+    let e = Epoch::from_gregorian_utc_at_midnight(2003, 1, 1);
+    assert_eq!(
+        Formatter::new(e, Format::from_str("%y-%m-%d").unwrap()).to_string(),
+        "03-01-01"
+    );
+}
