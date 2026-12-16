@@ -353,6 +353,26 @@ fn weekday_decimal_parse_rejects_out_of_range() {
 }
 
 #[test]
+fn regression_test_gh_555() {
+    // A one character token at the end of the input was skipped as if it were a
+    // separator, leaving its value at zero.
+    assert_eq!(
+        RFC3339_FLEX.parse("2015-02-07T11:22:3").unwrap(),
+        Epoch::from_gregorian_utc_hms(2015, 2, 7, 11, 22, 3)
+    );
+
+    assert_eq!(
+        ISO8601_FLEX.parse("2015-02-07T11:22:33.5").unwrap(),
+        Epoch::from_gregorian_utc(2015, 2, 7, 11, 22, 33, 500_000_000)
+    );
+
+    assert_eq!(
+        ISO8601_DATE.parse("2015-02-7").unwrap(),
+        Epoch::from_gregorian_utc_at_midnight(2015, 2, 7)
+    );
+}
+
+#[test]
 fn regression_gh552_rfc3339_parse_numeric_offset() {
     let e = Epoch::from_gregorian_utc(2018, 2, 13, 23, 8, 32, 500_000_000);
     for text in [
