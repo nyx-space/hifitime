@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // Builds pkg-inline/, the published npm package, from the wasm-pack output in pkg/.
 //
-// The entry point holds the WebAssembly binary as base64 and calls `initSync`
-// when it loads, so a caller needs no init call and no bundler plugin. The
+// The main entry point holds the WebAssembly binary as base64 and calls
+// `initSync` when it loads, so a caller needs no init call and no bundler plugin.
+// The `hifitime/web` entry point is the wasm-pack glue as it is, with the binary
+// beside it as its own file, for a caller that loads it with `init()`. The
 // version comes from the root hifitime Cargo.toml.
 
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -25,6 +27,7 @@ mkdirSync(target);
 writeFileSync(join(target, '.gitignore'), '*\n');
 copyFileSync(join(source, 'hifitime.js'), join(target, 'hifitime.js'));
 copyFileSync(join(source, 'hifitime.d.ts'), join(target, 'hifitime.d.ts'));
+copyFileSync(join(source, 'hifitime_bg.wasm'), join(target, 'hifitime_bg.wasm'));
 copyFileSync(join(web, '..', 'LICENSE.txt'), join(target, 'LICENSE.txt'));
 copyFileSync(join(web, 'README.md'), join(target, 'README.md'));
 
@@ -57,8 +60,16 @@ const manifest = {
   types: 'hifitime-inline.d.ts',
   exports: {
     '.': { types: './hifitime-inline.d.ts', default: './hifitime-inline.js' },
+    './web': { types: './hifitime.d.ts', default: './hifitime.js' },
+    './hifitime_bg.wasm': './hifitime_bg.wasm',
   },
-  files: ['hifitime-inline.js', 'hifitime-inline.d.ts', 'hifitime.js', 'hifitime.d.ts'],
+  files: [
+    'hifitime-inline.js',
+    'hifitime-inline.d.ts',
+    'hifitime.js',
+    'hifitime.d.ts',
+    'hifitime_bg.wasm',
+  ],
   sideEffects: ['./hifitime-inline.js'],
 };
 writeFileSync(join(target, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
