@@ -1,5 +1,5 @@
 use criterion::{criterion_group, criterion_main, Criterion};
-use hifitime::{Duration, Epoch, Unit};
+use hifitime::{Duration, Epoch, TimeScale, Unit};
 use std::hint::black_box;
 
 #[allow(unused_must_use)]
@@ -66,6 +66,14 @@ pub fn criterion_benchmark(c: &mut Criterion) {
             );
         })
     });
+
+    for ts in [TimeScale::TAI, TimeScale::UTC, TimeScale::TDB] {
+        let e = Epoch::from_gregorian_utc_hms(2015, 2, 7, 11, 22, 33).to_time_scale(ts);
+        let f = e + 50 * Unit::Second;
+        c.bench_function(&format!("Compare two {ts:?} epochs"), |b| {
+            b.iter(|| black_box(e) < black_box(f))
+        });
+    }
 
     #[cfg(feature = "std")]
     {

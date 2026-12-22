@@ -1324,6 +1324,86 @@ fn test_ord() {
     assert_eq!(epoch1.cmp(&epoch1), core::cmp::Ordering::Equal);
 }
 
+#[test]
+fn test_ord_same_time_scale() {
+    // Epochs of one time scale are compared without a conversion to TAI if they are at least
+    // 1 us apart. Check that the order is that of TAI, including across a leap second and the
+    // reference epoch.
+    let start = Epoch::from_gregorian_utc_hms(2016, 12, 31, 23, 59, 58);
+    for ts in [
+        TimeScale::TAI,
+        TimeScale::TT,
+        TimeScale::ET,
+        TimeScale::TDB,
+        TimeScale::UTC,
+        TimeScale::GPST,
+        TimeScale::GST,
+        TimeScale::BDT,
+        TimeScale::QZSST,
+        TimeScale::IRNSST,
+        TimeScale::TCG,
+        TimeScale::TCB,
+        TimeScale::TL,
+        TimeScale::TCL,
+    ] {
+        for origin in [start.to_time_scale(ts).duration, Duration::ZERO] {
+            for step in [
+                1.nanoseconds(),
+                333.nanoseconds(),
+                1.microseconds(),
+                250.milliseconds(),
+                1.days(),
+            ] {
+                let epochs: Vec<Epoch> = (-20..20)
+                    .map(|i| Epoch::from_duration(origin + i * step, ts))
+                    .collect();
+                for a in &epochs {
+                    for b in &epochs {
+                        assert_eq!(
+                            a.cmp(b),
+                            a.to_tai_duration().cmp(&b.to_tai_duration()),
+                            "{a:?} {b:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn test_ord_same_tai_nanosecond() {
+    // The conversion to TAI rounds to whole nanoseconds, so it can map two epochs 1 ns apart to
+    // the same TAI epoch. They must then compare equal to each other, as each of them does to
+    // that TAI epoch. Otherwise there is no total order, and sorting such a list may panic.
+    for (ts, nanoseconds) in [
+        (TimeScale::ET, 851_169_671_373_827_755),
+        (TimeScale::TDB, 851_169_672_180_397_689),
+        (TimeScale::TCG, 1_576_972_839_225_464_795),
+        (TimeScale::TCB, 1_576_972_861_464_415_434),
+        (TimeScale::TCL, 1_576_972_839_307_635_583),
+    ] {
+        let a = Epoch::from_duration(Duration::from_parts(0, nanoseconds), ts);
+        let b = a + 1.nanoseconds();
+        assert_ne!(a, b);
+        if matches!(ts, TimeScale::TCG | TimeScale::TCL) {
+            // The other conversions use sines, whose last digit depends on the platform.
+            assert_eq!(a.to_tai_duration(), b.to_tai_duration());
+        }
+
+        let epochs = [a, b, a.to_time_scale(TimeScale::TAI)];
+        for x in &epochs {
+            for y in &epochs {
+                assert_eq!(
+                    x.cmp(y),
+                    x.to_tai_duration().cmp(&y.to_tai_duration()),
+                    "{x:?} {y:?}"
+                );
+            }
+        }
+    }
+}
+
 /// Regression test for the PartialEq/Ord inconsistency at the zero crossing.
 ///
 /// This bug was invisible to conventional testing because:
