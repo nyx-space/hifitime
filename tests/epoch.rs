@@ -1326,9 +1326,9 @@ fn test_ord() {
 
 #[test]
 fn test_ord_same_time_scale() {
-    // Epochs of one time scale are compared without a conversion to TAI if they are at least
-    // 1 us apart. Check that the order is that of TAI, including across a leap second and the
-    // reference epoch.
+    // Epochs of one time scale and century are compared without a conversion to TAI if they are
+    // at least 1 us apart. Check that the order is that of TAI, including across a leap second
+    // and the reference epoch.
     let start = Epoch::from_gregorian_utc_hms(2016, 12, 31, 23, 59, 58);
     for ts in [
         TimeScale::TAI,

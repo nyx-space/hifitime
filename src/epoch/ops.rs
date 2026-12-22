@@ -506,10 +506,11 @@ impl Ord for Epoch {
     fn cmp(&self, other: &Self) -> Ordering {
         if self.time_scale == other.time_scale {
             // Every time scale increases with TAI, so there is no need to convert unless the
-            // epochs are so close that rounding may put them on the same TAI nanosecond.
-            let gap = self.duration.total_nanoseconds() - other.duration.total_nanoseconds();
-            if gap == 0 || gap.abs() >= 1_000 {
-                return gap.cmp(&0);
+            // epochs are so close that rounding may put them on the same TAI nanosecond. Epochs in
+            // different centuries can be that close, too.
+            let (a, b) = (self.duration.to_parts(), other.duration.to_parts());
+            if a == b || (a.0 == b.0 && a.1.abs_diff(b.1) >= 1_000) {
+                return a.cmp(&b);
             }
         }
         self.to_tai_duration()
