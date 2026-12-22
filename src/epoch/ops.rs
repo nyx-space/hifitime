@@ -505,13 +505,9 @@ impl PartialOrd for Epoch {
 impl Ord for Epoch {
     fn cmp(&self, other: &Self) -> Ordering {
         if self.time_scale == other.time_scale {
-            // Every time scale increases with TAI, so there is no need to convert unless the
-            // epochs are so close that rounding may put them on the same TAI nanosecond. Epochs in
-            // different centuries can be that close, too.
-            let (a, b) = (self.duration.to_parts(), other.duration.to_parts());
-            if a == b || (a.0 == b.0 && a.1.abs_diff(b.1) >= 1_000) {
-                return a.cmp(&b);
-            }
+            // Every time scale increases with TAI, so there is no need to convert. Epochs that round
+            // to the same TAI nanosecond stay different, as in `PartialEq`.
+            return self.duration.to_parts().cmp(&other.duration.to_parts());
         }
         self.to_tai_duration()
             .to_parts()

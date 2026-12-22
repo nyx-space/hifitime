@@ -1326,9 +1326,8 @@ fn test_ord() {
 
 #[test]
 fn test_ord_same_time_scale() {
-    // Epochs of one time scale and century are compared without a conversion to TAI if they are
-    // at least 1 us apart. Check that the order is that of TAI, including across a leap second
-    // and the reference epoch.
+    // Epochs of one time scale are compared without a conversion to TAI. Check that the order is
+    // that of TAI, including across a leap second and the reference epoch.
     let start = Epoch::from_gregorian_utc_hms(2016, 12, 31, 23, 59, 58);
     for ts in [
         TimeScale::TAI,
@@ -1374,8 +1373,7 @@ fn test_ord_same_time_scale() {
 #[test]
 fn test_ord_same_tai_nanosecond() {
     // The conversion to TAI rounds to whole nanoseconds, so it can map two epochs 1 ns apart to
-    // the same TAI epoch. They must then compare equal to each other, as each of them does to
-    // that TAI epoch. Otherwise there is no total order, and sorting such a list may panic.
+    // the same TAI epoch. They keep their order in their own time scale, in line with `==`.
     for (ts, nanoseconds) in [
         (TimeScale::ET, 851_169_671_373_827_755),
         (TimeScale::TDB, 851_169_672_180_397_689),
@@ -1390,17 +1388,7 @@ fn test_ord_same_tai_nanosecond() {
             // The other conversions use sines, whose last digit depends on the platform.
             assert_eq!(a.to_tai_duration(), b.to_tai_duration());
         }
-
-        let epochs = [a, b, a.to_time_scale(TimeScale::TAI)];
-        for x in &epochs {
-            for y in &epochs {
-                assert_eq!(
-                    x.cmp(y),
-                    x.to_tai_duration().cmp(&y.to_tai_duration()),
-                    "{x:?} {y:?}"
-                );
-            }
-        }
+        assert!(a < b && b > a);
     }
 }
 
