@@ -35,6 +35,17 @@ fn test_basic_ops() {
 }
 
 #[test]
+fn test_weekday_add_large_offset() {
+    assert_eq!(Weekday::Tuesday + u8::MAX, Weekday::Friday);
+}
+
+#[test]
+fn test_weekday_sub_large_offset() {
+    assert_eq!(Weekday::Monday - 129, Weekday::Friday);
+    assert_eq!(Weekday::Monday - 128, Weekday::Saturday);
+}
+
+#[test]
 fn test_weekday_differences() {
     let monday = Weekday::Monday;
 
