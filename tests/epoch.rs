@@ -3129,6 +3129,11 @@ fn test_time_of_day_in_every_time_scale() {
             assert_eq!(epoch.milliseconds(), 13, "{epoch}");
             assert_eq!(epoch.microseconds(), 14, "{epoch}");
             assert_eq!(epoch.nanoseconds(), 15, "{epoch}");
+            assert_eq!(
+                epoch.time_of_day(),
+                18.hours() + 11.minutes() + 12.seconds() + 13_014_015.nanoseconds(),
+                "{epoch}"
+            );
 
             assert_eq!(
                 epoch.with_hms(1, 2, 3),

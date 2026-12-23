@@ -310,3 +310,8 @@ def test_sub_epoch_and_duration():
         print(f"Caught expected error: {e}")
         assert "unsupported operand type(s) for -" in str(e)
 
+
+def test_time_of_day():
+    # ET and TDB count from noon, and the second epoch is before the reference epoch of UTC
+    for text in ["2022-12-01T18:11:12 TDB", "1850-12-01T18:11:12 UTC"]:
+        assert Epoch(text).time_of_day() == Duration("18 h 11 min 12 s")

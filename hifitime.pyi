@@ -1002,6 +1002,17 @@ class Epoch:
     def system_now() -> Epoch:
         """Returns the computer clock in UTC"""
 
+    def time_of_day(self) -> Duration:
+        """Returns the duration since midnight, in the time scale this epoch was initialized in.
+
+        # Example
+        ```
+        use hifitime::{Epoch, TimeScale, TimeUnits};
+
+        let epoch = Epoch::from_gregorian_hms(2022, 12, 1, 18, 11, 12, TimeScale::TDB);
+        assert_eq!(epoch.time_of_day(), 18.hours() + 11.minutes() + 12.seconds());
+        ```"""
+
     def timedelta(self, other: Epoch) -> Duration:
         """Difference between two epochs"""
 

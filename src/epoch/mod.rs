@@ -167,14 +167,6 @@ impl Epoch {
         }
     }
 
-    /// Returns the time elapsed since midnight, in the time scale this epoch was initialized in.
-    pub(crate) fn time_of_day(&self) -> Duration {
-        // The duration counts from the reference epoch, which is at noon for ET and TDB, and it is
-        // negative before that epoch. Counting whole days from a midnight handles both.
-        let since_midnight_ref = self.duration + self.time_scale.gregorian_epoch_offset();
-        since_midnight_ref - since_midnight_ref.whole_days() * Unit::Day
-    }
-
     /// Returns a copy of self on the same day, at the provided duration after midnight.
     pub(crate) fn with_time_of_day(&self, time_of_day: Duration) -> Self {
         Self::from_duration(
@@ -1056,6 +1048,25 @@ impl Epoch {
     pub fn duration_in_year(&self) -> Duration {
         let start_of_year = Self::from_gregorian(self.year(), 1, 1, 0, 0, 0, 0, self.time_scale);
         self.duration - start_of_year.duration
+    }
+
+    #[must_use]
+    /// Returns the duration since midnight, in the time scale this epoch was initialized in.
+    ///
+    /// # Example
+    /// ```
+    /// use hifitime::{Epoch, TimeScale, TimeUnits};
+    ///
+    /// let epoch = Epoch::from_gregorian_hms(2022, 12, 1, 18, 11, 12, TimeScale::TDB);
+    /// assert_eq!(epoch.time_of_day(), 18.hours() + 11.minutes() + 12.seconds());
+    /// ```
+    /// :rtype: Duration
+    pub fn time_of_day(&self) -> Duration {
+        // The duration counts from the reference epoch, which is at noon for ET and TDB, and it is
+        // negative before that epoch. Counting whole days from a midnight handles both, and since
+        // whole_days rounds toward negative infinity, the result is never negative.
+        let since_midnight_ref = self.duration + self.time_scale.gregorian_epoch_offset();
+        since_midnight_ref - since_midnight_ref.whole_days() * Unit::Day
     }
 
     #[must_use]
