@@ -635,6 +635,22 @@ fn duration_from_str() {
     );
 }
 
+#[test]
+fn regression_test_signed_duration_is_not_an_offset() {
+    use std::str::FromStr;
+
+    for us in 1..=999 {
+        let d = us * Unit::Microsecond;
+        assert_eq!(Duration::from_str(&format!("-{us} μs")).unwrap(), -d);
+        assert_eq!(Duration::from_str(&format!("+{us} μs")).unwrap(), d);
+    }
+
+    // A unit must be separated from its value, with or without a sign.
+    for s in ["10s", "-10s", "+10s", "-10d", "-10μs"] {
+        assert!(Duration::from_str(s).is_err(), "{s}");
+    }
+}
+
 #[cfg(feature = "std")]
 #[test]
 fn std_time_duration() {
