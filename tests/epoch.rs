@@ -3106,3 +3106,62 @@ fn regression_test_gh_542_relativistic_calendar_at_t0() {
         tdb
     );
 }
+
+#[test]
+fn test_time_of_day_in_every_time_scale() {
+    for ts in [
+        TimeScale::TAI,
+        TimeScale::TT,
+        TimeScale::ET,
+        TimeScale::TDB,
+        TimeScale::UTC,
+        TimeScale::GPST,
+        TimeScale::GST,
+        TimeScale::BDT,
+        TimeScale::QZSST,
+    ] {
+        // Before and after the reference epoch of each time scale.
+        for year in [1850, 1995, 2022] {
+            let epoch = Epoch::from_gregorian(year, 12, 1, 18, 11, 12, 13_014_015, ts);
+            assert_eq!(epoch.hours(), 18, "{epoch}");
+            assert_eq!(epoch.minutes(), 11, "{epoch}");
+            assert_eq!(epoch.seconds(), 12, "{epoch}");
+            assert_eq!(epoch.milliseconds(), 13, "{epoch}");
+            assert_eq!(epoch.microseconds(), 14, "{epoch}");
+            assert_eq!(epoch.nanoseconds(), 15, "{epoch}");
+
+            assert_eq!(
+                epoch.with_hms(1, 2, 3),
+                Epoch::from_gregorian(year, 12, 1, 1, 2, 3, 13_014_015, ts)
+            );
+            assert_eq!(
+                epoch.with_hms_strict(1, 2, 3),
+                Epoch::from_gregorian(year, 12, 1, 1, 2, 3, 0, ts)
+            );
+            let other = Epoch::from_gregorian(1960, 3, 4, 5, 6, 7, 8, ts);
+            assert_eq!(
+                epoch.with_hms_from(other),
+                Epoch::from_gregorian(year, 12, 1, 5, 6, 7, 13_014_015, ts)
+            );
+            assert_eq!(
+                epoch.with_hms_strict_from(other),
+                Epoch::from_gregorian(year, 12, 1, 5, 6, 7, 0, ts)
+            );
+            assert_eq!(
+                epoch.with_time_from(other),
+                Epoch::from_gregorian(year, 12, 1, 5, 6, 7, 8, ts)
+            );
+        }
+
+        // 01 December 2022 was a Thursday.
+        let epoch = Epoch::from_gregorian(2022, 12, 1, 18, 11, 12, 0, ts);
+        assert_eq!(
+            epoch.next_weekday_at_midnight(Weekday::Monday),
+            Epoch::from_gregorian_at_midnight(2022, 12, 5, ts)
+        );
+        assert_eq!(
+            epoch.previous_weekday_at_noon(Weekday::Monday),
+            Epoch::from_gregorian_at_noon(2022, 11, 28, ts)
+        );
+    }
+}
