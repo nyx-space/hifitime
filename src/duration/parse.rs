@@ -226,6 +226,14 @@ fn parse_duration(s: &str) -> Result<Duration, HifitimeError> {
 }
 
 fn parse_offset(s: &str) -> Result<Duration, HifitimeError> {
+    // A letter means that this is a duration with a unit, e.g. `-25 μs`, whose length may match an offset.
+    if s.chars().any(char::is_alphabetic) {
+        return Err(HifitimeError::Parse {
+            source: ParsingError::InvalidTimezone,
+            details: "timezone offset cannot contain letters",
+        });
+    }
+
     let indexes: (usize, usize, usize) = (1, 3, 5);
     let colon = if s.len() == 3 || s.len() == 5 || s.len() == 7 {
         // There is a zero or even number of separators between the hours, minutes, and seconds.
