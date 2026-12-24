@@ -143,8 +143,8 @@ fn parse_duration(s: &str) -> Result<Duration, HifitimeError> {
                     }
 
                     match lexical_core::parse(&s.as_bytes()[prev_idx..idx]) {
-                        Ok(val) => latest_value = val,
-                        Err(_) => {
+                        Ok(val) if f64::is_finite(val) => latest_value = val,
+                        _ => {
                             return Err(HifitimeError::Parse {
                                 source: ParsingError::ValueError,
                                 details: "could not parse what precedes the space",

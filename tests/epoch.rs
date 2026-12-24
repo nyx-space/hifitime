@@ -3118,6 +3118,32 @@ fn test_parse_more_than_nine_subsecond_digits() {
         .is_err());
 }
 
+#[test]
+fn regression_test_gh_565_non_finite_epoch() {
+    use core::str::FromStr;
+
+    for s in [
+        "SEC NaN TAI",
+        "SEC inf GPS",
+        "SEC -inf UTC",
+        "JD NaN TAI",
+        "JD inf TDB",
+        "MJD NaN GPS",
+        "MJD 1e400 UTC",
+    ] {
+        assert!(
+            matches!(
+                Epoch::from_str(s),
+                Err(HifitimeError::Parse {
+                    source: ParsingError::ValueError,
+                    ..
+                })
+            ),
+            "{s}"
+        );
+    }
+}
+
 /// TT, TCG and TCB all read 1977-01-01T00:00:32.184 at T0 = 1977-01-01T00:00:00 TAI
 /// (IAU 1991 Resolution A4, 2000 Resolution B1.9, 2006 Resolution B3).
 #[test]

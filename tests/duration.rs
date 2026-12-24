@@ -1,5 +1,5 @@
 use hifitime::{
-    Duration, DurationError, Freq, Frequencies, HifitimeError, TimeUnits, Unit,
+    Duration, DurationError, Freq, Frequencies, HifitimeError, ParsingError, TimeUnits, Unit,
     NANOSECONDS_PER_CENTURY, NANOSECONDS_PER_MINUTE,
 };
 
@@ -633,6 +633,35 @@ fn duration_from_str() {
         Duration::from_str("-1 μs 99 ns").unwrap(),
         -(1 * Unit::Microsecond + 99 * Unit::Nanosecond)
     );
+}
+
+#[test]
+fn regression_test_gh_565_non_finite_duration() {
+    use std::str::FromStr;
+
+    for s in [
+        "NaN s",
+        "inf s",
+        "-inf s",
+        "infinity days",
+        "1e309 s",
+        "-1e309 s",
+        "1 h NaN s",
+    ] {
+        assert!(
+            matches!(
+                Duration::from_str(s),
+                Err(HifitimeError::Parse {
+                    source: ParsingError::ValueError,
+                    ..
+                })
+            ),
+            "{s}"
+        );
+    }
+
+    // A large but finite value still saturates.
+    assert_eq!(Duration::from_str("1e308 s").unwrap(), Duration::MAX);
 }
 
 #[test]
