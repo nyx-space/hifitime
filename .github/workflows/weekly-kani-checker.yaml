@@ -35,9 +35,8 @@ jobs:
               --harness verify_to_time_scale_contract_tai
 
           # Epoch proofs — light (<25s each)
-          # Not run here: kani_harness_Epoch_from_day_of_year needs more than 32 GB of memory
-          # (in goto-instrument, when it applies the loop contracts). A standard GitHub-hosted
-          # runner has 16 GB, so this harness needs a bigger runner.
+          # kani_harness_Epoch_from_day_of_year runs in the `heavy` job below: it needs more than
+          # 32 GB of memory, and a standard GitHub-hosted runner has 16 GB.
           - module: epoch-proofs-light
             kani_args: >-
               --harness formal_epoch_reciprocity
@@ -120,8 +119,8 @@ jobs:
               --harness verify_mul_i64_no_panic
 
           # Duration: compose_f64
-          # Not run here: kani_harness_Duration_compose needs about 32 GB of memory (11 minutes with
-          # Kani 0.69.0). A standard GitHub-hosted runner has 16 GB, so it needs a bigger runner.
+          # kani_harness_Duration_compose runs in the `heavy` job below: it needs about 32 GB of
+          # memory, and a standard GitHub-hosted runner has 16 GB.
           - module: duration-compose
             kani_args: "--harness kani_harness_Duration_compose_f64"
 
@@ -145,9 +144,20 @@ jobs:
           # `--harness` matches any harness whose name contains the filter, so `kani_verif::` would
           # also match every `epoch::kani_verif::` and `duration::kani_verif::` harness. List the
           # top-level ones instead.
+          # kani_harness_need_gregorian runs in the `heavy` job below: it needs about 17 GB of
+          # memory, and a standard GitHub-hosted runner has 16 GB. So list the other efmt harnesses
+          # instead of `efmt::`.
           - module: other
             kani_args: >-
-              --harness efmt::
+              --harness efmt::kani_verif::kani_harnesses::kani_harness_Formatter_new
+              --harness efmt::kani_verif::kani_harnesses::kani_harness_Formatter_to_time_scale
+              --harness efmt::kani_verif::kani_harnesses::kani_harness_Formatter_with_timezone
+              --harness efmt::kani_verif::kani_harnesses::kani_harness_Item_new
+              --harness efmt::kani_verif::kani_harnesses::kani_harness_second_sep_char_is
+              --harness efmt::kani_verif::kani_harnesses::kani_harness_second_sep_char_is_not
+              --harness efmt::kani_verif::kani_harnesses::kani_harness_sep_char_is
+              --harness efmt::kani_verif::kani_harnesses::kani_harness_sep_char_is_not
+              --harness efmt::kani_verif::kani_harnesses::kani_harness_set_timezone
               --harness timescale::
               --harness polynomial::
               --harness kani_verif::kani_harnesses::kani_harness_advance_with
@@ -157,6 +167,46 @@ jobs:
               --harness kani_verif::kani_harnesses::kani_harness_time_series_inclusive
               --harness kani_verif::kani_harnesses::kani_harness_to_c89_weekday
               --harness kani_verif::kani_harnesses::kani_harness_value_ok
+
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v4
+
+      - name: Clean Cargo.toml for Kani
+        run: |
+          # Remove `cdylib` from targets in Cargo.toml because it confuses Kani
+          sed '17d' Cargo.toml > Cargo.toml.new
+          mv Cargo.toml.new Cargo.toml
+
+      - name: Kani Rust Verifier
+        uses: model-checking/kani-github-action@v1.1
+        with:
+          args: -j 1 --output-format=terse -Z function-contracts -Z loop-contracts -Z stubbing ${{ matrix.kani_args }}
+
+  kani-weekly:
+    name: Kani weekly (${{ matrix.module }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Harnesses that need more memory than a standard GitHub-hosted runner has (16 GB), on a
+          # Blacksmith runner with 64 GB:
+          # - kani_harness_Duration_compose needs about 32 GB (11 minutes with Kani 0.69.0).
+          # - kani_harness_Epoch_from_day_of_year needs more than 32 GB, in goto-instrument when it
+          #   applies the loop contracts.
+          # - kani_harness_need_gregorian needs about 17 GB (3 minutes with Kani 0.69.0).
+          # `--exact` because `--harness kani_harness_Duration_compose` would also match
+          # kani_harness_Duration_compose_f64.
+          - module: heavy
+            runner: blacksmith-16vcpu-ubuntu-2404
+            kani_args: >-
+              --exact
+              --harness duration::kani_verif::kani_harnesses::kani_harness_Duration_compose
+              --harness epoch::kani_verif::kani_harnesses::kani_harness_Epoch_from_day_of_year
+              --harness efmt::kani_verif::kani_harnesses::kani_harness_need_gregorian
 
     steps:
       - name: Checkout sources
