@@ -35,11 +35,13 @@ jobs:
               --harness verify_to_time_scale_contract_tai
 
           # Epoch proofs — light (<25s each)
+          # Not run here: kani_harness_Epoch_from_day_of_year needs more than 32 GB of memory
+          # (in goto-instrument, when it applies the loop contracts). A standard GitHub-hosted
+          # runner has 16 GB, so this harness needs a bigger runner.
           - module: epoch-proofs-light
             kani_args: >-
               --harness formal_epoch_reciprocity
               --harness kani_harness_Epoch_delta_et_tai
-              --harness kani_harness_Epoch_from_day_of_year
               --harness kani_harness_Epoch_from_jde_et
               --harness kani_harness_Epoch_from_jde_tdb
               --harness kani_harness_Epoch_from_unix
@@ -80,6 +82,9 @@ jobs:
               --harness verify_with_hms_from
 
           # Duration: fast harnesses (<45s each)
+          # Not run here: verify_mul_f64_terminates doesn't finish within this job's 120 minutes
+          # (cancelled at the timeout on 2026-12-06, 12-13 and 12-20). It needs a longer timeout
+          # or a bigger runner.
           - module: duration-fast
             kani_args: >-
               --harness kani_harness_Duration_from_days
@@ -112,12 +117,13 @@ jobs:
               --harness test_dur_f64_recip_0
               --harness verify_approx
               --harness verify_duration_eq_ord_consistent
-              --harness verify_mul_f64_terminates
               --harness verify_mul_i64_no_panic
 
-          # Duration: compose (124s + 82s)
+          # Duration: compose_f64
+          # Not run here: kani_harness_Duration_compose needs about 32 GB of memory (11 minutes with
+          # Kani 0.69.0). A standard GitHub-hosted runner has 16 GB, so it needs a bigger runner.
           - module: duration-compose
-            kani_args: "--harness kani_harness_Duration_compose --harness kani_harness_Duration_compose_f64"
+            kani_args: "--harness kani_harness_Duration_compose_f64"
 
           # Duration: from_tz_offset (153s)
           - module: duration-tz-offset
@@ -136,8 +142,21 @@ jobs:
             kani_args: "--harness kani_harness_decompose"
 
           # Other: efmt + timescale + top-level + polynomial
+          # `--harness` matches any harness whose name contains the filter, so `kani_verif::` would
+          # also match every `epoch::kani_verif::` and `duration::kani_verif::` harness. List the
+          # top-level ones instead.
           - module: other
-            kani_args: "--harness efmt:: --harness timescale:: --harness kani_verif:: --harness polynomial::"
+            kani_args: >-
+              --harness efmt::
+              --harness timescale::
+              --harness polynomial::
+              --harness kani_verif::kani_harnesses::kani_harness_advance_with
+              --harness kani_verif::kani_harnesses::kani_harness_gregorian_position
+              --harness kani_verif::kani_harnesses::kani_harness_is_numeric
+              --harness kani_verif::kani_harnesses::kani_harness_time_series_exclusive
+              --harness kani_verif::kani_harnesses::kani_harness_time_series_inclusive
+              --harness kani_verif::kani_harnesses::kani_harness_to_c89_weekday
+              --harness kani_verif::kani_harnesses::kani_harness_value_ok
 
     steps:
       - name: Checkout sources
