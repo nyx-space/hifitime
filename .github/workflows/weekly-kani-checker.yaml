@@ -1,21 +1,36 @@
-name: Weekly Kani formal verifier Workflow
+name: Kani formal verifier Workflow
 
 on:
+  push:
+    branches:
+      - master
+  pull_request:
   workflow_dispatch:
   schedule:
     - cron: "0 0 * * 0"
 
+# Cancel the previous run on a pull request when it gets a new push.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
+  # Runs on every pull request and push to `master`, so a change that breaks a proof is caught in
+  # the pull request that introduces it. Each job takes a few minutes on a standard GitHub-hosted
+  # runner. Harnesses that are too slow or need too much memory for that are in `kani-weekly`.
   kani-formal-model-checker:
     name: Kani (${{ matrix.module }})
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 30
 
     strategy:
       fail-fast: false
       matrix:
         include:
-          # Epoch proof_for_contract (48 harnesses, all <14s each)
+          # Epoch proof_for_contract
+          # The kani_harness_Epoch_from_jde_* and kani_harness_Epoch_from_mjd_* harnesses run in
+          # `kani-weekly`, except kani_harness_Epoch_from_jde_et and kani_harness_Epoch_from_jde_tdb,
+          # which run in epoch-proofs-light.
           - module: epoch-contracts
             kani_args: >-
               --harness kani_harness_Epoch_from_bdt
@@ -27,8 +42,6 @@ jobs:
               --harness kani_harness_Epoch_from_tt
               --harness kani_harness_Epoch_from_utc
               --harness kani_harness_Epoch_from_et
-              --harness kani_harness_Epoch_from_jde
-              --harness kani_harness_Epoch_from_mjd
               --harness kani_harness_Epoch_from_duration
               --harness kani_harness_Epoch_from_time_of_week
               --harness kani_harness_weekday
@@ -81,9 +94,9 @@ jobs:
               --harness verify_with_hms_from
 
           # Duration: fast harnesses (<45s each)
-          # Not run here: verify_mul_f64_terminates doesn't finish within this job's 120 minutes
-          # (cancelled at the timeout on 2026-12-06, 12-13 and 12-20). It needs a longer timeout
-          # or a bigger runner.
+          # Not run anywhere: verify_mul_f64_terminates doesn't finish within 120 minutes (cancelled
+          # at the timeout on 2026-12-06, 12-13 and 12-20). It isn't limited by memory, so a bigger
+          # runner doesn't help.
           - module: duration-fast
             kani_args: >-
               --harness kani_harness_Duration_from_days
@@ -183,8 +196,10 @@ jobs:
         with:
           args: -j 1 --output-format=terse -Z function-contracts -Z loop-contracts -Z stubbing ${{ matrix.kani_args }}
 
+  # Runs weekly (and on a manual run) only.
   kani-weekly:
     name: Kani weekly (${{ matrix.module }})
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
 
@@ -192,6 +207,25 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Epoch proof_for_contract: the slow kani_harness_Epoch_from_jde_* harnesses (about 7 to 8
+          # minutes each with Kani 0.68.0).
+          - module: epoch-from-jde
+            runner: ubuntu-latest
+            kani_args: >-
+              --harness kani_harness_Epoch_from_jde_bdt
+              --harness kani_harness_Epoch_from_jde_gpst
+              --harness kani_harness_Epoch_from_jde_gst
+              --harness kani_harness_Epoch_from_jde_in_time_scale
+              --harness kani_harness_Epoch_from_jde_qzsst
+              --harness kani_harness_Epoch_from_jde_tai
+              --harness kani_harness_Epoch_from_jde_utc
+
+          # Epoch proof_for_contract: all kani_harness_Epoch_from_mjd_* harnesses (about 6 to 7
+          # minutes each with Kani 0.68.0).
+          - module: epoch-from-mjd
+            runner: ubuntu-latest
+            kani_args: "--harness kani_harness_Epoch_from_mjd"
+
           # Harnesses that need more memory than a standard GitHub-hosted runner has (16 GB), on a
           # Blacksmith runner with 64 GB:
           # - kani_harness_Duration_compose needs about 32 GB (11 minutes with Kani 0.69.0).
