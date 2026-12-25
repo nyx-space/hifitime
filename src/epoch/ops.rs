@@ -315,7 +315,7 @@ impl Epoch {
     /// :type weekday: Weekday
     /// :rtype: Epoch
     pub fn next(&self, weekday: Weekday) -> Self {
-        let delta_days = self.weekday() - weekday;
+        let delta_days = self.gregorian_weekday() - weekday;
         if delta_days == Duration::ZERO {
             *self + 7 * Unit::Day
         } else {
@@ -355,7 +355,7 @@ impl Epoch {
     /// :type weekday: Weekday
     /// :rtype: Epoch
     pub fn previous(&self, weekday: Weekday) -> Self {
-        let delta_days = weekday - self.weekday();
+        let delta_days = weekday - self.gregorian_weekday();
         if delta_days == Duration::ZERO {
             *self - 7 * Unit::Day
         } else {
