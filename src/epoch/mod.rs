@@ -1201,8 +1201,8 @@ impl FromStr for Epoch {
             }
             let num_str = s[start_idx..end_idx].trim();
             let value: f64 = match lexical_core::parse(num_str.as_bytes()) {
-                Ok(val) => val,
-                Err(_) => {
+                Ok(val) if f64::is_finite(val) => val,
+                _ => {
                     return Err(HifitimeError::Parse {
                         source: ParsingError::ValueError,
                         details: "parsing as JD, MJD, or SEC",
