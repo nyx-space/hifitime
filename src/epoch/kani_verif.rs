@@ -65,6 +65,72 @@ pub(crate) const fn spec_to_time_scale(
     spec_duration(tai_c as i64 - to_c, tai_ns as i128 - to_ns)
 }
 
+/// The number of entries of the embedded leap second table.
+const LEAP_SECONDS: usize = 42;
+
+/// The specification of `Epoch::leap_seconds` for a TAI duration: `None` if no entry of the
+/// embedded table applies, and otherwise the accumulated offset (ΔAT) of the last entry that
+/// applies, i.e. an entry that applies and whose successor, if any, does not
+/// (`kani_harness_leap_second_table` proves that the table is sorted, so that entry is unique).
+/// An entry applies if its timestamp is at or before the TAI instant, and it was announced by the
+/// IERS or `iers_only` is false.
+///
+/// This is written for what Kani 0.69.0 supports in quantifiers: the predicates
+/// only index the table with the bound variable (an index such as `i + 1` makes `exists!`
+/// unsound), use `&`, `|` and `!` instead of `&&` and `||` (with which a true `exists!` fails), and
+/// call no functions. The successor of each entry comes from a shifted copy of the table, and
+/// "some entry applies" is written as "not every entry does not apply".
+pub(crate) fn spec_leap_seconds(
+    tai: crate::Duration,
+    iers_only: bool,
+    result: Option<f64>,
+) -> bool {
+    use crate::leap_seconds::LeapSecond;
+    let table = *crate::leap_seconds::LatestLeapSeconds::kani_table();
+    // next[k] is the successor of table[k]; the last entry gets a successor that never applies.
+    let mut next = table;
+    let mut k = 0;
+    while k < LEAP_SECONDS - 1 {
+        next[k] = table[k + 1];
+        k += 1;
+    }
+    next[LEAP_SECONDS - 1] = LeapSecond::new(f64::MAX, 0.0, true);
+    let tai_ns = tai.total_ns();
+    macro_rules! applies {
+        ($entry:expr) => {
+            (tai_ns >= ($entry.timestamp_tai_s as i128) * 1_000_000_000)
+                & (!iers_only | $entry.announced_by_iers)
+        };
+    }
+    let none_applies = kani::forall!(|i in (0, LEAP_SECONDS)| !applies!(table[i as usize]));
+    match result {
+        None => none_applies,
+        Some(delta_at) => {
+            !none_applies
+                & kani::forall!(|i in (0, LEAP_SECONDS)| !(applies!(table[i as usize])
+                    & !applies!(next[i as usize]))
+                    | (table[i as usize].delta_at == delta_at))
+        }
+    }
+}
+
+/// The leap second lookup returns what `spec_leap_seconds` says, for every TAI epoch, both with
+/// and without the leap seconds that the IERS did not announce. The lookup walks the 42 entries
+/// of the table from the last one: Kani unrolls that loop completely, since a loop contract cannot
+/// be attached to a `for` loop over `Rev` of a custom iterator. This is a plain proof and not the
+/// proof of a contract of `leap_seconds`: checked as a contract, the same code runs out of 16 GB of
+/// memory in two minutes.
+#[kani::proof]
+#[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
+#[kani::stub_verified(crate::epoch::Epoch::to_time_scale)]
+#[allow(non_snake_case)]
+fn kani_harness_Epoch_leap_seconds() {
+    let e = crate::Epoch::from_tai_duration(kani::any());
+    let iers_only: bool = kani::any();
+    let result = e.leap_seconds(iers_only);
+    assert!(spec_leap_seconds(e.duration, iers_only, result));
+}
+
 /// Proves the contract of `Epoch::to_time_scale` for the conversion of any epoch from one time
 /// scale to another one. Together, these harnesses cover the precondition of the contract: one
 /// per pair of distinct time scales that are a constant offset from TAI, and
@@ -623,6 +689,145 @@ mod kani_harnesses {
         assert!((a == b) == (ta == tb));
         assert!(a.cmp(&b) == ta.cmp(&tb));
         assert!(a.partial_cmp(&b) == Some(a.cmp(&b)));
+    }
+
+    // Conversions between TAI and UTC. These run the code of `to_time_scale` (its contract does
+    // not cover UTC, so they need `--no-assert-contracts`, which keeps Kani from asserting that
+    // contract at the calls), with the contracts of Duration's operators and of the conversion of
+    // seconds to a duration, and they unroll the two leap second lookups (42 entries each).
+
+    /// The TAI-UTC round trip: converting a TAI epoch to UTC and back gives the same epoch, except
+    /// during the ΔAT seconds that follow each leap second in TAI (37 s after the last one, on
+    /// 2017-01-01): there, the result is one second early (ten seconds early for the 10 s that
+    /// start UTC on 1972-01-01), and the UTC epoch is not `==` to the TAI epoch. Holds for every
+    /// TAI epoch that is not within two centuries of the bounds.
+    #[kani::proof]
+    #[kani::stub_verified(<crate::duration::Duration as core::ops::Add>::add)]
+    #[kani::stub_verified(<crate::duration::Duration as core::ops::Sub>::sub)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
+    fn kani_harness_Epoch_tai_utc_round_trip() {
+        let t = Epoch::from_tai_duration(kani::any());
+        kani::assume(far_from_bounds(t.duration));
+        let utc = t.to_time_scale(TimeScale::UTC);
+        let back = utc.to_time_scale(TimeScale::TAI);
+        let table = *crate::leap_seconds::LatestLeapSeconds::kani_table();
+        let tai_ns = t.duration.total_ns();
+        // In the window of entry k: from its timestamp to ΔAT_k seconds after it.
+        macro_rules! in_window {
+            ($k:expr) => {
+                (tai_ns >= (table[$k].timestamp_tai_s as i128) * 1_000_000_000)
+                    & (tai_ns
+                        < (table[$k].timestamp_tai_s as i128 + table[$k].delta_at as i128)
+                            * 1_000_000_000)
+            };
+        }
+        let (one_s_early_c, one_s_early_n) = (t.duration - Unit::Second * 1_i64).to_parts();
+        let (ten_s_early_c, ten_s_early_n) = (t.duration - Unit::Second * 10_i64).to_parts();
+        let (back_c, back_n) = back.duration.to_parts();
+        let outside_windows =
+            kani::forall!(|k in (14, super::LEAP_SECONDS)| !in_window!(k as usize));
+        if outside_windows {
+            assert!(back == t);
+            assert!(utc == t);
+        } else {
+            assert!(utc != t);
+        }
+        assert!(
+            kani::forall!(|k in (15, super::LEAP_SECONDS)| !in_window!(k as usize)
+            | ((back_c == one_s_early_c) & (back_n == one_s_early_n)))
+        );
+        assert!(!in_window!(14) | ((back_c == ten_s_early_c) & (back_n == ten_s_early_n)));
+    }
+
+    /// The UTC-TAI round trip: converting a UTC epoch to TAI and back gives the same epoch, except
+    /// during the ΔAT - 1 seconds that precede each leap second after 1972 (36 s before the last
+    /// one), where the result is one second early. Holds for every UTC epoch that is not within two
+    /// centuries of the bounds.
+    #[kani::proof]
+    #[kani::stub_verified(<crate::duration::Duration as core::ops::Add>::add)]
+    #[kani::stub_verified(<crate::duration::Duration as core::ops::Sub>::sub)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
+    fn kani_harness_Epoch_utc_tai_round_trip() {
+        let utc = Epoch::from_utc_duration(kani::any());
+        kani::assume(far_from_bounds(utc.duration));
+        let back = utc
+            .to_time_scale(TimeScale::TAI)
+            .to_time_scale(TimeScale::UTC);
+        let table = *crate::leap_seconds::LatestLeapSeconds::kani_table();
+        // The UTC duration, read as if it were TAI, which is how the table is looked up.
+        let utc_ns = utc.duration.total_ns();
+        // In the window before entry k: from ΔAT_(k-1) = ΔAT_k - 1 seconds before its timestamp.
+        macro_rules! in_window {
+            ($k:expr) => {
+                (utc_ns
+                    >= (table[$k].timestamp_tai_s as i128 - table[$k].delta_at as i128 + 1)
+                        * 1_000_000_000)
+                    & (utc_ns < (table[$k].timestamp_tai_s as i128) * 1_000_000_000)
+            };
+        }
+        let (one_s_early_c, one_s_early_n) = (utc.duration - Unit::Second * 1_i64).to_parts();
+        let (back_c, back_n) = back.duration.to_parts();
+        if kani::forall!(|k in (15, super::LEAP_SECONDS)| !in_window!(k as usize)) {
+            assert!(back == utc);
+        }
+        assert!(
+            kani::forall!(|k in (15, super::LEAP_SECONDS)| !in_window!(k as usize)
+            | ((back_c == one_s_early_c) & (back_n == one_s_early_n)))
+        );
+    }
+
+    /// UNIX time round trip: `Epoch::from_unix_duration(d).to_unix_duration() == d`, and the
+    /// epoch is a UTC epoch, for every duration `d` that does not saturate (within about 3.3
+    /// million years of 1970).
+    #[kani::proof]
+    #[kani::stub_verified(<crate::duration::Duration as core::ops::Add>::add)]
+    #[kani::stub_verified(<crate::duration::Duration as core::ops::Sub>::sub)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
+    fn kani_harness_Epoch_unix_round_trip() {
+        let d: Duration = kani::any();
+        kani::assume(far_from_bounds(d));
+        let e = Epoch::from_unix_duration(d);
+        assert!(e.time_scale == TimeScale::UTC);
+        assert!(e.to_unix_duration() == d);
+    }
+
+    /// PTP (IEEE 1588) time is TAI counted from 1970-01-01T00:00:00 TAI:
+    /// `Epoch::from_ptp_duration(d)` is the TAI epoch `d` after the UNIX reference epoch (in TAI),
+    /// for every duration `d` that does not saturate.
+    #[kani::proof]
+    #[kani::stub_verified(<crate::duration::Duration as core::ops::Add>::add)]
+    #[kani::stub_verified(<crate::duration::Duration as core::ops::Sub>::sub)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
+    fn kani_harness_Epoch_ptp_is_tai_since_1970() {
+        let d: Duration = kani::any();
+        kani::assume(far_from_bounds(d));
+        let e = Epoch::from_ptp_duration(d);
+        assert!(e.time_scale == TimeScale::TAI);
+        assert!(e == crate::UNIX_REF_EPOCH + d);
+        assert!(e - crate::UNIX_REF_EPOCH == d);
+    }
+
+    /// The embedded leap second table is what the time scale conversions rely on: its
+    /// timestamps strictly increase and are whole seconds, its first 14 entries are the pre-1972
+    /// SOFA ones and the 28 others the IERS ones, the first IERS entry sets TAI - UTC to 10 s and
+    /// each later one adds exactly one second.
+    #[kani::proof]
+    fn kani_harness_leap_second_table() {
+        let t = *crate::leap_seconds::LatestLeapSeconds::kani_table();
+        // `exists!` is unsound with an index such as `i + 1` in Kani 0.69.0 (`forall!` is not
+        // affected: changing `<` to `>` here makes this harness fail).
+        assert!(
+            kani::forall!(|i in (0, 41)| t[i as usize].timestamp_tai_s < t[i as usize + 1].timestamp_tai_s)
+        );
+        assert!(kani::forall!(|i in (0, 42)| t[i as usize].timestamp_tai_s
+            == (t[i as usize].timestamp_tai_s as i64) as f64));
+        assert!(
+            kani::forall!(|i in (0, 42)| t[i as usize].announced_by_iers == (i as usize >= 14))
+        );
+        assert!(t[14].delta_at == 10.0);
+        assert!(
+            kani::forall!(|i in (15, 42)| t[i as usize].delta_at == t[i as usize - 1].delta_at + 1.0)
+        );
     }
 
     #[kani::proof]
