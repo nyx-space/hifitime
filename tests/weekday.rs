@@ -301,3 +301,30 @@ fn test_from_str() {
 
     assert_eq!(Weekday::from_str("fake"), Err(ParsingError::UnknownWeekday));
 }
+
+#[test]
+fn test_next_previous_near_midnight() {
+    // 05 January 2020 was a Sunday, but these last seconds of the UTC day are already Monday in TAI.
+    let epoch = Epoch::from_gregorian_utc_hms(2020, 1, 5, 23, 59, 50);
+
+    assert_eq!(
+        epoch.next(Weekday::Monday),
+        Epoch::from_gregorian_utc_hms(2020, 1, 6, 23, 59, 50)
+    );
+    assert_eq!(
+        epoch.next_weekday_at_midnight(Weekday::Monday),
+        Epoch::from_gregorian_utc_at_midnight(2020, 1, 6)
+    );
+    assert_eq!(
+        epoch.next_weekday_at_noon(Weekday::Sunday),
+        Epoch::from_gregorian_utc_at_noon(2020, 1, 12)
+    );
+    assert_eq!(
+        epoch.previous(Weekday::Saturday),
+        Epoch::from_gregorian_utc_hms(2020, 1, 4, 23, 59, 50)
+    );
+    assert_eq!(
+        epoch.previous_weekday_at_midnight(Weekday::Monday),
+        Epoch::from_gregorian_utc_at_midnight(2019, 12, 30)
+    );
+}
