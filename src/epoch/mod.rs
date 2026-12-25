@@ -167,6 +167,14 @@ impl Epoch {
         }
     }
 
+    /// Returns a copy of self on the same day, at the provided duration after midnight.
+    pub(crate) fn with_time_of_day(&self, time_of_day: Duration) -> Self {
+        Self::from_duration(
+            self.duration - self.time_of_day() + time_of_day,
+            self.time_scale,
+        )
+    }
+
     fn delta_et_tai(seconds: f64) -> f64 {
         // Calculate M, the mean anomaly.4
         let m = NAIF_M0 + seconds * NAIF_M1;
@@ -1043,6 +1051,25 @@ impl Epoch {
     }
 
     #[must_use]
+    /// Returns the duration since midnight, in the time scale this epoch was initialized in.
+    ///
+    /// # Example
+    /// ```
+    /// use hifitime::{Epoch, TimeScale, TimeUnits};
+    ///
+    /// let epoch = Epoch::from_gregorian_hms(2022, 12, 1, 18, 11, 12, TimeScale::TDB);
+    /// assert_eq!(epoch.time_of_day(), 18.hours() + 11.minutes() + 12.seconds());
+    /// ```
+    /// :rtype: Duration
+    pub fn time_of_day(&self) -> Duration {
+        // The duration counts from the reference epoch, which is at noon for ET and TDB, and it is
+        // negative before that epoch. Counting whole days from a midnight handles both, and since
+        // whole_days rounds toward negative infinity, the result is never negative.
+        let since_midnight_ref = self.duration + self.time_scale.gregorian_epoch_offset();
+        since_midnight_ref - since_midnight_ref.whole_days() * Unit::Day
+    }
+
+    #[must_use]
     /// Returns the number of days since the start of the year.
     /// :rtype: float
     pub fn day_of_year(&self) -> f64 {
@@ -1080,37 +1107,37 @@ impl Epoch {
     /// Returns the hours of the Gregorian representation  of this epoch in the time scale it was initialized in.
     /// :rtype: int
     pub fn hours(&self) -> u64 {
-        self.duration.decompose().2
+        self.time_of_day().decompose().2
     }
 
     /// Returns the minutes of the Gregorian representation  of this epoch in the time scale it was initialized in.
     /// :rtype: int
     pub fn minutes(&self) -> u64 {
-        self.duration.decompose().3
+        self.time_of_day().decompose().3
     }
 
     /// Returns the seconds of the Gregorian representation  of this epoch in the time scale it was initialized in.
     /// :rtype: int
     pub fn seconds(&self) -> u64 {
-        self.duration.decompose().4
+        self.time_of_day().decompose().4
     }
 
     /// Returns the milliseconds of the Gregorian representation  of this epoch in the time scale it was initialized in.
     /// :rtype: int
     pub fn milliseconds(&self) -> u64 {
-        self.duration.decompose().5
+        self.time_of_day().decompose().5
     }
 
     /// Returns the microseconds of the Gregorian representation  of this epoch in the time scale it was initialized in.
     /// :rtype: int
     pub fn microseconds(&self) -> u64 {
-        self.duration.decompose().6
+        self.time_of_day().decompose().6
     }
 
     /// Returns the nanoseconds of the Gregorian representation  of this epoch in the time scale it was initialized in.
     /// :rtype: int
     pub fn nanoseconds(&self) -> u64 {
-        self.duration.decompose().7
+        self.time_of_day().decompose().7
     }
 
     /// :rtype: MonthName

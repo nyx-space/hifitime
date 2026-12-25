@@ -23,21 +23,18 @@ impl Epoch {
     /// :type seconds: int
     /// :rtype: Epoch
     pub fn with_hms(&self, hours: u64, minutes: u64, seconds: u64) -> Self {
-        let (sign, days, _, _, _, milliseconds, microseconds, nanoseconds) =
-            self.duration.decompose();
-        Self::from_duration(
-            Duration::compose(
-                sign,
-                days,
-                hours,
-                minutes,
-                seconds,
-                milliseconds,
-                microseconds,
-                nanoseconds,
-            ),
-            self.time_scale,
-        )
+        let (_, _, _, _, _, milliseconds, microseconds, nanoseconds) =
+            self.time_of_day().decompose();
+        self.with_time_of_day(Duration::compose(
+            1,
+            0,
+            hours,
+            minutes,
+            seconds,
+            milliseconds,
+            microseconds,
+            nanoseconds,
+        ))
     }
 
     /// Returns a copy of self where the hours, minutes, seconds is set to the time of the provided epoch but the
@@ -58,23 +55,9 @@ impl Epoch {
     /// );
     /// ```
     pub fn with_hms_from(&self, other: Self) -> Self {
-        let (sign, days, _, _, _, milliseconds, microseconds, nanoseconds) =
-            self.duration.decompose();
         // Shadow other with the provided other epoch but in the correct time scale.
         let other = other.to_time_scale(self.time_scale);
-        Self::from_duration(
-            Duration::compose(
-                sign,
-                days,
-                other.hours(),
-                other.minutes(),
-                other.seconds(),
-                milliseconds,
-                microseconds,
-                nanoseconds,
-            ),
-            self.time_scale,
-        )
+        self.with_hms(other.hours(), other.minutes(), other.seconds())
     }
 
     /// Returns a copy of self where all of the time components (hours, minutes, seconds, and sub-seconds) are set to the time of the provided epoch.
@@ -95,26 +78,7 @@ impl Epoch {
     /// );
     /// ```
     pub fn with_time_from(&self, other: Self) -> Self {
-        // Grab days from self
-        let (sign, days, _, _, _, _, _, _) = self.duration.decompose();
-
-        // Grab everything else from other
-        let (_, _, hours, minutes, seconds, milliseconds, microseconds, nanoseconds) =
-            other.to_duration_in_time_scale(self.time_scale).decompose();
-
-        Self::from_duration(
-            Duration::compose(
-                sign,
-                days,
-                hours,
-                minutes,
-                seconds,
-                milliseconds,
-                microseconds,
-                nanoseconds,
-            ),
-            self.time_scale,
-        )
+        self.with_time_of_day(other.to_time_scale(self.time_scale).time_of_day())
     }
 
     /// Returns a copy of self where the time is set to the provided hours, minutes, seconds
@@ -125,11 +89,7 @@ impl Epoch {
     /// :type seconds: int
     /// :rtype: Epoch
     pub fn with_hms_strict(&self, hours: u64, minutes: u64, seconds: u64) -> Self {
-        let (sign, days, _, _, _, _, _, _) = self.duration.decompose();
-        Self::from_duration(
-            Duration::compose(sign, days, hours, minutes, seconds, 0, 0, 0),
-            self.time_scale,
-        )
+        self.with_time_of_day(Duration::compose(1, 0, hours, minutes, seconds, 0, 0, 0))
     }
 
     /// Returns a copy of self where the time is set to the time of the other epoch but the subseconds are set to zero.
@@ -149,20 +109,7 @@ impl Epoch {
     /// );
     /// ```
     pub fn with_hms_strict_from(&self, other: Self) -> Self {
-        let (sign, days, _, _, _, _, _, _) = self.duration.decompose();
         let other = other.to_time_scale(self.time_scale);
-        Self::from_duration(
-            Duration::compose(
-                sign,
-                days,
-                other.hours(),
-                other.minutes(),
-                other.seconds(),
-                0,
-                0,
-                0,
-            ),
-            self.time_scale,
-        )
+        self.with_hms_strict(other.hours(), other.minutes(), other.seconds())
     }
 }
