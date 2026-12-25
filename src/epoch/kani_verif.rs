@@ -65,6 +65,65 @@ pub(crate) const fn spec_to_time_scale(
     spec_duration(tai_c as i64 - to_c, tai_ns as i128 - to_ns)
 }
 
+/// What `is_gregorian_valid` accepts: a month from 1 to 12, a day from 1 to the number of days
+/// of that month (29 in February of a leap year), an hour up to 24, a minute up to 59, a second
+/// up to 59, or 60 in the last minute of a day that ends with a leap second (30 June or 31
+/// December of the years of the IERS leap seconds), and up to 1_000_000_000 nanoseconds.
+pub(crate) const fn spec_is_gregorian_valid(
+    year: i32,
+    month: u8,
+    day: u8,
+    hour: u8,
+    minute: u8,
+    second: u8,
+    nanos: u32,
+) -> bool {
+    let leap_year = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    let days_in_month = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap_year => 29,
+        2 => 28,
+        _ => 0,
+    };
+    // The days that end with a leap second, from the IERS bulletins.
+    let june_leap_second = matches!(
+        year,
+        1972 | 1981 | 1982 | 1983 | 1985 | 1992 | 1993 | 1994 | 1997 | 2012 | 2015
+    );
+    let december_leap_second = matches!(
+        year,
+        1971..=1979 | 1987 | 1989 | 1990 | 1995 | 1998 | 2005 | 2008 | 2016
+    );
+    let leap_second_minute = hour == 23
+        && minute == 59
+        && ((month == 6 && day == 30 && june_leap_second)
+            || (month == 12 && day == 31 && december_leap_second));
+    let max_second = if leap_second_minute { 60 } else { 59 };
+    month >= 1
+        && month <= 12
+        && day >= 1
+        && day <= days_in_month
+        && hour <= 24
+        && minute <= 59
+        && second <= max_second
+        && nanos <= 1_000_000_000
+}
+
+/// Proves the contract of `is_gregorian_valid` for every input.
+#[kani::proof_for_contract(crate::epoch::is_gregorian_valid)]
+fn kani_harness_gregorian_validation_contract() {
+    let _ = crate::epoch::is_gregorian_valid(
+        kani::any(),
+        kani::any(),
+        kani::any(),
+        kani::any(),
+        kani::any(),
+        kani::any(),
+        kani::any(),
+    );
+}
+
 /// The number of entries of the embedded leap second table.
 const LEAP_SECONDS: usize = 42;
 
