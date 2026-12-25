@@ -13,9 +13,9 @@ use crate::errors::DurationError;
 use crate::parser::{truncate_subseconds, Token};
 #[allow(unused_imports)]
 use crate::{
-    Duration, Epoch, HifitimeError, ParsingError, TimeScale, Unit, DAYS_PER_YEAR_NLD,
-    HIFITIME_REF_YEAR, NANOSECONDS_PER_DAY, NANOSECONDS_PER_HOUR, NANOSECONDS_PER_MINUTE,
-    NANOSECONDS_PER_SECOND, NANOSECONDS_PER_SECOND_U32,
+    Duration, Epoch, HifitimeError, ParsingError, TimeScale, Unit, Weekday, DAYS_PER_WEEK_I64,
+    DAYS_PER_YEAR_NLD, HIFITIME_REF_YEAR, NANOSECONDS_PER_DAY, NANOSECONDS_PER_HOUR,
+    NANOSECONDS_PER_MINUTE, NANOSECONDS_PER_SECOND, NANOSECONDS_PER_SECOND_U32,
 };
 #[allow(unused_imports)]
 use core::str::FromStr;
@@ -108,6 +108,17 @@ impl Epoch {
             seconds as u8,
             nanos as u32,
         )
+    }
+
+    /// Returns the weekday of the Gregorian date of this epoch in its own time scale.
+    ///
+    /// This differs from `weekday()`, which uses the TAI date: the last seconds of a UTC day are
+    /// already the next day in TAI.
+    pub(crate) fn gregorian_weekday(&self) -> Weekday {
+        // Count the days from J1900, like `compute_gregorian`. J1900 was a Monday.
+        let duration_wrt_ref = self.duration + self.time_scale.gregorian_epoch_offset();
+        let days = duration_wrt_ref.whole_days();
+        (days.rem_euclid(DAYS_PER_WEEK_I64) as u8).into()
     }
 
     #[cfg(feature = "std")]

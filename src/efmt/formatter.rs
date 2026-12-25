@@ -217,15 +217,15 @@ impl fmt::Display for Formatter {
                     }
                     Token::Weekday => {
                         write_sep(f, i, &self.format)?;
-                        write!(f, "{}", self.epoch.weekday())?
+                        write!(f, "{}", self.epoch.gregorian_weekday())?
                     }
                     Token::WeekdayShort => {
                         write_sep(f, i, &self.format)?;
-                        write!(f, "{:x}", self.epoch.weekday())?
+                        write!(f, "{:x}", self.epoch.gregorian_weekday())?
                     }
                     Token::WeekdayDecimal => {
                         write_sep(f, i, &self.format)?;
-                        write!(f, "{}", self.epoch.weekday().to_c89_weekday())?
+                        write!(f, "{}", self.epoch.gregorian_weekday().to_c89_weekday())?
                     }
                     Token::MonthName => {
                         write_sep(f, i, &self.format)?;
@@ -288,7 +288,7 @@ impl fmt::Display for Formatter {
                     }
                     Token::WeekdayDecimal => {
                         write_sep(f, i, &self.format)?;
-                        write!(f, "{}", self.epoch.weekday().to_c89_weekday())?
+                        write!(f, "{}", self.epoch.gregorian_weekday().to_c89_weekday())?
                     }
                     _ => unreachable!(),
                 };

@@ -410,3 +410,57 @@ fn short_year_formats_on_two_digits() {
         "03-01-01"
     );
 }
+
+#[test]
+fn weekday_matches_the_formatted_date() {
+    // 05 January 2020 was a Sunday. The weekday must be that of the date it is printed with, even
+    // when it is already (UTC) or still (TT, ET) another day in TAI.
+    for (epoch, date) in [
+        (
+            Epoch::from_gregorian_utc_hms(2020, 1, 5, 23, 59, 50),
+            "05 Jan 2020 23:59:50",
+        ),
+        (
+            Epoch::from_gregorian_hms(2020, 1, 5, 0, 0, 10, TimeScale::TT),
+            "05 Jan 2020 00:00:10",
+        ),
+        (
+            Epoch::from_gregorian_hms(2020, 1, 5, 0, 0, 10, TimeScale::ET),
+            "05 Jan 2020 00:00:10",
+        ),
+        (
+            Epoch::from_gregorian_hms(2020, 1, 5, 23, 59, 50, TimeScale::GPST),
+            "05 Jan 2020 23:59:50",
+        ),
+    ] {
+        let ts = epoch.time_scale;
+        assert_eq!(
+            Formatter::new(epoch, RFC2822).to_string(),
+            format!("Sun, {date}"),
+            "{ts}"
+        );
+        assert_eq!(
+            Formatter::new(epoch, RFC2822_LONG).to_string(),
+            format!("Sunday, {}", date.replace("Jan", "January")),
+            "{ts}"
+        );
+        let decimal = Format::from_str("%w").unwrap();
+        assert_eq!(Formatter::new(epoch, decimal).to_string(), "0", "{ts}");
+    }
+
+    // The correct weekday is accepted when parsing, and the one of the next day is rejected.
+    assert_eq!(
+        RFC2822.parse("Sun, 05 Jan 2020 23:59:50").unwrap(),
+        Epoch::from_gregorian_utc_hms(2020, 1, 5, 23, 59, 50)
+    );
+    assert_eq!(
+        RFC2822.parse("Mon, 05 Jan 2020 23:59:50"),
+        Err(HifitimeError::Parse {
+            source: hifitime::ParsingError::WeekdayMismatch {
+                found: Weekday::Monday,
+                expected: Weekday::Sunday
+            },
+            details: "weekday and day number do not match"
+        })
+    );
+}
