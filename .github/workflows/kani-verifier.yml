@@ -57,9 +57,7 @@ jobs:
               --harness kani_harness_Epoch_delta_et_tai
               --harness kani_harness_Epoch_from_jde_et
               --harness kani_harness_Epoch_from_jde_tdb
-              --harness kani_harness_Epoch_from_unix
               --harness kani_harness_Epoch_inner_g
-              --harness kani_harness_Epoch_now
               --harness kani_harness_LeapSecond_new
               --harness kani_harness_duration_since_unix_epoch
               --harness kani_harness_is_gregorian_valid
@@ -74,7 +72,6 @@ jobs:
               --harness kani_harness_weekday_utc
               --harness verify_epoch_next
               --harness verify_epoch_previous
-              --harness verify_from_ptp_seconds_contract
 
           # Epoch proofs — medium (79s)
           - module: epoch-eq-ord
@@ -153,6 +150,80 @@ jobs:
           # Duration: decompose (524s)
           - module: duration-decompose
             kani_args: "--harness kani_harness_decompose"
+
+          # Compositional proofs of Duration's arithmetic: the contracts of normalization, `+`,
+          # `-`, negation, the multiplication of a unit by an i64 and by an f64, and the division
+          # by an i64, and the properties that use them. The `+` and `-` contracts take about 3
+          # minutes each, the others less than 2 minutes.
+          - module: duration-arithmetic
+            kani_args: >-
+              --exact
+              --harness duration::kani_verif::kani_harnesses::kani_harness_Duration_add
+              --harness duration::kani_verif::kani_harnesses::kani_harness_Duration_sub
+              --harness duration::kani_verif::kani_harnesses::kani_harness_Duration_neg
+              --harness duration::kani_verif::kani_harnesses::kani_harness_Unit_mul_i64
+              --harness duration::kani_verif::kani_harnesses::kani_harness_Duration_div_i64
+              --harness duration::kani_verif::kani_harnesses::kani_harness_Duration_div_f64
+              --harness duration::kani_verif::kani_harnesses::kani_harness_spec_duration_nanoseconds
+              --harness duration::kani_verif::kani_harnesses::kani_harness_Duration_ord_is_length_order
+              --harness duration::kani_verif::kani_harnesses::kani_harness_Duration_add_sub_inverse
+              --harness duration::kani_verif::kani_harnesses::kani_harness_Duration_add_commutative
+              --harness duration::kani_verif::kani_harnesses::kani_harness_Duration_add_associative
+              --harness duration::kani_verif::kani_harnesses::kani_harness_Duration_neg_and_zero
+              --harness duration::kani_verif::kani_harnesses::kani_harness_Duration_add_monotone
+              --harness duration::kani_verif::kani_harnesses::kani_harness_Unit_const_multiply_nanosecond
+              --harness duration::kani_verif::kani_harnesses::kani_harness_Unit_const_multiply_microsecond
+              --harness duration::kani_verif::kani_harnesses::kani_harness_Unit_const_multiply_millisecond
+              --harness duration::kani_verif::kani_harnesses::kani_harness_Unit_const_multiply_minute
+              --harness duration::kani_verif::kani_harnesses::kani_harness_Unit_const_multiply_hour
+              --harness duration::kani_verif::kani_harnesses::kani_harness_Unit_const_multiply_day
+              --harness duration::kani_verif::kani_harnesses::kani_harness_Unit_const_multiply_week
+              --harness duration::kani_verif::kani_harnesses::kani_harness_Unit_const_multiply_century
+
+          # The contract of Epoch::to_time_scale, one harness per pair of time scales (about 2
+          # seconds each, 56 harnesses).
+          - module: epoch-time-scale-contract
+            kani_args: "--harness epoch::kani_verif::kani_harness_Epoch_to_time_scale_"
+
+          # Epoch arithmetic and time scale properties that use the contracts above.
+          # kani_harness_Epoch_difference_independent_of_time_scale takes about 7 minutes.
+          - module: epoch-time-scale-properties
+            kani_args: >-
+              --exact
+              --harness epoch::kani_verif::kani_harnesses::kani_harness_Epoch_add_sub_duration
+              --harness epoch::kani_verif::kani_harnesses::kani_harness_Epoch_add_monotone
+              --harness epoch::kani_verif::kani_harnesses::kani_harness_Epoch_to_time_scale_round_trip
+              --harness epoch::kani_verif::kani_harnesses::kani_harness_Epoch_difference_independent_of_time_scale
+              --harness epoch::kani_verif::kani_harnesses::kani_harness_Epoch_eq_ord_hash_consistent
+
+          # Leap seconds and UTC, with quantifiers over the leap second table. The UTC harnesses
+          # call Epoch::to_time_scale with UTC, which its contract does not cover, so they run with
+          # --no-assert-contracts; so do the UNIX and PTP harnesses, which convert the UNIX
+          # reference epoch to UTC. kani_harness_Epoch_tai_utc_round_trip takes about 4 minutes.
+          - module: epoch-leap-seconds
+            kani_args: >-
+              -Z quantifiers --no-assert-contracts --exact
+              --harness epoch::kani_verif::kani_harnesses::kani_harness_leap_second_table
+              --harness epoch::kani_verif::kani_harness_Epoch_leap_seconds
+              --harness epoch::kani_verif::kani_harnesses::kani_harness_Epoch_tai_utc_round_trip
+              --harness epoch::kani_verif::kani_harnesses::kani_harness_Epoch_utc_tai_round_trip
+              --harness epoch::kani_verif::kani_harnesses::kani_harness_Epoch_unix_round_trip
+              --harness epoch::kani_verif::kani_harnesses::kani_harness_Epoch_ptp_is_tai_since_1970
+              --harness epoch::kani_verif::kani_harnesses::kani_harness_Epoch_from_unix_duration
+              --harness epoch::kani_verif::kani_harnesses::kani_harness_Epoch_from_unix_seconds
+              --harness epoch::kani_verif::kani_harnesses::kani_harness_Epoch_from_unix_milliseconds
+              --harness epoch::kani_verif::kani_harnesses::verify_from_ptp_seconds_contract
+              --harness epoch::kani_verif::kani_harnesses::kani_harness_Epoch_now
+
+          # Calendar: Gregorian validation and weekday arithmetic.
+          - module: calendar
+            kani_args: >-
+              --exact
+              --harness epoch::kani_verif::kani_harness_gregorian_validation_contract
+              --harness kani_verif::kani_harnesses::kani_harness_Weekday_add_u8
+              --harness kani_verif::kani_harnesses::kani_harness_Weekday_sub_u8
+              --harness kani_verif::kani_harnesses::kani_harness_Weekday_add_sub_inverse
+              --harness kani_verif::kani_harnesses::kani_harness_Weekday_sub_weekday
 
           # Other: efmt + timescale + top-level + polynomial
           # `--harness` matches any harness whose name contains the filter, so `kani_verif::` would
