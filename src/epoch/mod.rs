@@ -19,7 +19,7 @@ mod leap_seconds_file;
 mod system_time;
 
 #[cfg(kani)]
-mod kani_verif;
+pub(crate) mod kani_verif;
 
 #[cfg(feature = "ut1")]
 #[cfg_attr(docsrs, doc(cfg(feature = "ut1")))]
@@ -202,7 +202,19 @@ impl Epoch {
     ///
     /// :type ts: TimeScale
     /// :rtype: Epoch
-    #[cfg_attr(kani, kani::ensures(|result| result.time_scale == ts))]
+    // The contract covers the conversions between the time scales that are a constant offset
+    // from TAI, and the conversion of any epoch to its own time scale. The other conversions
+    // (UTC, and the dynamical and relativistic time scales) are not specified here.
+    #[cfg_attr(kani, kani::requires(
+        self.duration.is_normalized()
+            && (ts == self.time_scale
+                || (kani_verif::is_offset_time_scale(self.time_scale)
+                    && kani_verif::is_offset_time_scale(ts)))
+    ))]
+    #[cfg_attr(kani, kani::ensures(|result: &Epoch| {
+        result.time_scale == ts
+            && result.duration == kani_verif::spec_to_time_scale(self.duration, self.time_scale, ts)
+    }))]
     pub fn to_time_scale(&self, ts: TimeScale) -> Self {
         if ts == self.time_scale {
             // Do nothing, just return a copy

@@ -8,6 +8,171 @@
  * Documentation: https://nyxspace.com/
  */
 
+// Specification helpers for the contracts of Epoch.
+
+use crate::duration::kani_verif::spec_duration;
+
+/// Whether this time scale is a constant offset from TAI: converting to it from TAI, or back,
+/// only subtracts or adds the duration between the two reference epochs.
+pub(crate) const fn is_offset_time_scale(ts: crate::TimeScale) -> bool {
+    use crate::TimeScale;
+    matches!(
+        ts,
+        TimeScale::TAI
+            | TimeScale::TT
+            | TimeScale::GPST
+            | TimeScale::GST
+            | TimeScale::BDT
+            | TimeScale::QZSST
+            | TimeScale::IRNSST
+    )
+}
+
+/// The duration to add to an epoch of the time scale `ts` to get the same instant in TAI, as
+/// (centuries, nanoseconds), for the time scales that are a constant offset from TAI:
+/// TT = TAI + 32.184 s; the GPS and QZSS reference epoch is 1980-01-06T00:00:19 TAI, i.e.
+/// 2 524 953 619 s after 1900-01-01T00:00:00 TAI; the Galileo and IRNSS one is
+/// 1999-08-22T00:00:19 TAI (3 144 268 819 s); the BeiDou one is 2006-01-01T00:00:33 TAI
+/// (1 century and 189 302 433 s).
+pub(crate) const fn spec_offset_to_tai(ts: crate::TimeScale) -> (i64, i128) {
+    use crate::TimeScale;
+    match ts {
+        TimeScale::TT => (0, -32_184_000_000),
+        TimeScale::GPST | TimeScale::QZSST => (0, 2_524_953_619_000_000_000),
+        TimeScale::GST | TimeScale::IRNSST => (0, 3_144_268_819_000_000_000),
+        TimeScale::BDT => (1, 189_302_433_000_000_000),
+        _ => (0, 0),
+    }
+}
+
+/// The specification of `Epoch::to_time_scale` between the time scales that are a constant
+/// offset from TAI: the duration in TAI is the duration plus the offset of `from`, saturated, and
+/// the duration in `to` is that minus the offset of `to`, saturated. An epoch converted to its own
+/// time scale is unchanged.
+pub(crate) const fn spec_to_time_scale(
+    duration: crate::Duration,
+    from: crate::TimeScale,
+    to: crate::TimeScale,
+) -> crate::Duration {
+    if from as u8 == to as u8 {
+        return duration;
+    }
+    let (from_c, from_ns) = spec_offset_to_tai(from);
+    let (c, ns) = duration.to_parts();
+    let tai = spec_duration(c as i64 + from_c, ns as i128 + from_ns);
+    let (to_c, to_ns) = spec_offset_to_tai(to);
+    let (tai_c, tai_ns) = tai.to_parts();
+    spec_duration(tai_c as i64 - to_c, tai_ns as i128 - to_ns)
+}
+
+/// Proves the contract of `Epoch::to_time_scale` for the conversion of any epoch from one time
+/// scale to another one. Together, these harnesses cover the precondition of the contract: one
+/// per pair of distinct time scales that are a constant offset from TAI, and
+/// the `kani_harness_Epoch_to_time_scale_<ts>_to_<ts>` harnesses for the conversion of any epoch
+/// to its own time scale.
+/// The time scales are constants so that Kani only builds the code of that conversion: with a
+/// symbolic time scale, it also builds the code of the conversions that the contract excludes,
+/// and runs out of 16 GB of memory in two minutes.
+macro_rules! to_time_scale_contract_harness {
+    ($name:ident, $from:ident, $to:ident) => {
+        #[kani::proof_for_contract(crate::epoch::Epoch::to_time_scale)]
+        #[kani::stub_verified(<crate::duration::Duration as core::ops::Add>::add)]
+        #[kani::stub_verified(<crate::duration::Duration as core::ops::Sub>::sub)]
+        #[allow(non_snake_case)]
+        fn $name() {
+            let e = crate::Epoch::from_duration(kani::any(), crate::TimeScale::$from);
+            let _ = e.to_time_scale(crate::TimeScale::$to);
+        }
+    };
+}
+
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_tai_to_tt, TAI, TT);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_tai_to_gpst, TAI, GPST);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_tai_to_gst, TAI, GST);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_tai_to_bdt, TAI, BDT);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_tai_to_qzsst, TAI, QZSST);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_tai_to_irnsst, TAI, IRNSST);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_tt_to_tai, TT, TAI);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_tt_to_gpst, TT, GPST);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_tt_to_gst, TT, GST);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_tt_to_bdt, TT, BDT);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_tt_to_qzsst, TT, QZSST);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_tt_to_irnsst, TT, IRNSST);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_gpst_to_tai, GPST, TAI);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_gpst_to_tt, GPST, TT);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_gpst_to_gst, GPST, GST);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_gpst_to_bdt, GPST, BDT);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_gpst_to_qzsst, GPST, QZSST);
+to_time_scale_contract_harness!(
+    kani_harness_Epoch_to_time_scale_gpst_to_irnsst,
+    GPST,
+    IRNSST
+);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_gst_to_tai, GST, TAI);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_gst_to_tt, GST, TT);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_gst_to_gpst, GST, GPST);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_gst_to_bdt, GST, BDT);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_gst_to_qzsst, GST, QZSST);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_gst_to_irnsst, GST, IRNSST);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_bdt_to_tai, BDT, TAI);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_bdt_to_tt, BDT, TT);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_bdt_to_gpst, BDT, GPST);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_bdt_to_gst, BDT, GST);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_bdt_to_qzsst, BDT, QZSST);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_bdt_to_irnsst, BDT, IRNSST);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_qzsst_to_tai, QZSST, TAI);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_qzsst_to_tt, QZSST, TT);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_qzsst_to_gpst, QZSST, GPST);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_qzsst_to_gst, QZSST, GST);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_qzsst_to_bdt, QZSST, BDT);
+to_time_scale_contract_harness!(
+    kani_harness_Epoch_to_time_scale_qzsst_to_irnsst,
+    QZSST,
+    IRNSST
+);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_irnsst_to_tai, IRNSST, TAI);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_irnsst_to_tt, IRNSST, TT);
+to_time_scale_contract_harness!(
+    kani_harness_Epoch_to_time_scale_irnsst_to_gpst,
+    IRNSST,
+    GPST
+);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_irnsst_to_gst, IRNSST, GST);
+to_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_irnsst_to_bdt, IRNSST, BDT);
+to_time_scale_contract_harness!(
+    kani_harness_Epoch_to_time_scale_irnsst_to_qzsst,
+    IRNSST,
+    QZSST
+);
+
+/// Proves the contract of `Epoch::to_time_scale` for the conversion of any epoch to its own time
+/// scale, one harness per time scale (a symbolic time scale runs out of memory, see above).
+macro_rules! to_same_time_scale_contract_harness {
+    ($name:ident, $ts:ident) => {
+        #[kani::proof_for_contract(crate::epoch::Epoch::to_time_scale)]
+        #[allow(non_snake_case)]
+        fn $name() {
+            let e = crate::Epoch::from_duration(kani::any(), crate::TimeScale::$ts);
+            let _ = e.to_time_scale(crate::TimeScale::$ts);
+        }
+    };
+}
+
+to_same_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_tai_to_tai, TAI);
+to_same_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_tt_to_tt, TT);
+to_same_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_et_to_et, ET);
+to_same_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_tdb_to_tdb, TDB);
+to_same_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_utc_to_utc, UTC);
+to_same_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_gpst_to_gpst, GPST);
+to_same_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_gst_to_gst, GST);
+to_same_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_bdt_to_bdt, BDT);
+to_same_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_qzsst_to_qzsst, QZSST);
+to_same_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_irnsst_to_irnsst, IRNSST);
+to_same_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_tcg_to_tcg, TCG);
+to_same_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_tcb_to_tcb, TCB);
+to_same_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_tl_to_tl, TL);
+to_same_time_scale_contract_harness!(kani_harness_Epoch_to_time_scale_tcl_to_tcl, TCL);
+
 #[kani::proof_for_contract(crate::epoch::Epoch::weekday)]
 fn kani_harness_weekday() {
     use crate::{Duration, Epoch, TimeScale};
@@ -322,6 +487,144 @@ mod kani_harnesses {
         }
     }
 
+    // Epoch arithmetic, in the time scale of the epoch. These proofs use the contracts of
+    // Duration's `+` and `-` (duration::kani_verif), so they only check the Epoch layer.
+
+    /// Adding a duration to an epoch and subtracting it again gives the epoch back, and the
+    /// difference between `e + d` and `e` is `d`: `(e + d) - d == e` and `(e + d) - e == d`,
+    /// unless `e + d` saturated (its duration is `Duration::MIN` or `Duration::MAX`). The sum
+    /// stays in the time scale of `e`. Holds for every epoch, in every time scale, and every
+    /// duration.
+    #[kani::proof]
+    #[kani::stub_verified(<crate::duration::Duration as core::ops::Add>::add)]
+    #[kani::stub_verified(<crate::duration::Duration as core::ops::Sub>::sub)]
+    #[kani::stub_verified(crate::epoch::Epoch::to_time_scale)]
+    fn kani_harness_Epoch_add_sub_duration() {
+        let e: Epoch = kani::any();
+        let d: Duration = kani::any();
+        let later = e + d;
+        assert!(later.time_scale == e.time_scale);
+        if later.duration != Duration::MAX && later.duration != Duration::MIN {
+            assert!(later - d == e);
+            assert!(later - e == d);
+        }
+        let earlier = e - d;
+        if earlier.duration != Duration::MAX && earlier.duration != Duration::MIN {
+            assert!(earlier + d == e);
+            assert!(e - earlier == d);
+        }
+    }
+
+    /// Time moves forward: adding a positive duration to an epoch gives a later epoch, and adding
+    /// a negative duration an earlier one, unless the sum saturates. Holds for every epoch, in
+    /// every time scale, and every duration.
+    #[kani::proof]
+    #[kani::stub_verified(<crate::duration::Duration as core::ops::Add>::add)]
+    #[kani::stub_verified(crate::epoch::Epoch::to_time_scale)]
+    fn kani_harness_Epoch_add_monotone() {
+        let e: Epoch = kani::any();
+        let d: Duration = kani::any();
+        let later = e + d;
+        if d > Duration::ZERO {
+            assert!(later > e || later.duration == Duration::MAX);
+        } else if d < Duration::ZERO {
+            assert!(later < e || later.duration == Duration::MIN);
+        } else {
+            assert!(later == e);
+        }
+    }
+
+    // Time scale conversions between the time scales that are a constant offset from TAI: TAI,
+    // TT, GPST, GST, BDT, QZSST and IRNSST. Converting between them adds or subtracts the offset
+    // between their reference epochs, with Duration's `+` and `-`, whose contracts these proofs
+    // use. The input bound `far_from_bounds` excludes the epochs within two centuries of
+    // Duration::MIN and Duration::MAX (about 3.3 million years from 1900), where the conversion
+    // saturates: there, `==` and `Ord` can disagree, since `Ord` compares the saturated TAI
+    // durations.
+
+    /// Any time scale that is a constant offset from TAI.
+    fn any_offset_time_scale() -> TimeScale {
+        let ts: TimeScale = kani::any();
+        kani::assume(matches!(
+            ts,
+            TimeScale::TAI
+                | TimeScale::TT
+                | TimeScale::GPST
+                | TimeScale::GST
+                | TimeScale::BDT
+                | TimeScale::QZSST
+                | TimeScale::IRNSST
+        ));
+        ts
+    }
+
+    /// Whether this duration is at least two centuries away from Duration::MIN and Duration::MAX.
+    fn far_from_bounds(d: Duration) -> bool {
+        let (centuries, _) = d.to_parts();
+        centuries > i16::MIN + 2 && centuries < i16::MAX - 2
+    }
+
+    /// Converting an epoch to another time scale and back gives the same epoch, exactly, and the
+    /// converted epoch is equal (`==`) to the original one. Holds for every pair of the time
+    /// scales above and every epoch that is not within two centuries of the bounds.
+    #[kani::proof]
+    #[kani::stub_verified(<crate::duration::Duration as core::ops::Add>::add)]
+    #[kani::stub_verified(<crate::duration::Duration as core::ops::Sub>::sub)]
+    #[kani::stub_verified(crate::epoch::Epoch::to_time_scale)]
+    fn kani_harness_Epoch_to_time_scale_round_trip() {
+        let d: Duration = kani::any();
+        kani::assume(far_from_bounds(d));
+        let e = Epoch::from_duration(d, any_offset_time_scale());
+        let ts = any_offset_time_scale();
+        let converted = e.to_time_scale(ts);
+        assert!(converted.time_scale == ts);
+        assert!(converted.to_time_scale(e.time_scale) == e);
+        assert!(converted == e);
+    }
+
+    /// The duration between two epochs does not depend on the time scale in which it is
+    /// computed: for two epochs `a` and `b` in one of the time scales above,
+    /// `b - a == b.to_time_scale(ts) - a.to_time_scale(ts)` for every time scale `ts` above, and
+    /// every two epochs that are not within two centuries of the bounds.
+    #[kani::proof]
+    #[kani::stub_verified(<crate::duration::Duration as core::ops::Add>::add)]
+    #[kani::stub_verified(<crate::duration::Duration as core::ops::Sub>::sub)]
+    #[kani::stub_verified(crate::epoch::Epoch::to_time_scale)]
+    fn kani_harness_Epoch_difference_independent_of_time_scale() {
+        let da: Duration = kani::any();
+        let db: Duration = kani::any();
+        kani::assume(far_from_bounds(da) && far_from_bounds(db));
+        let built_in = any_offset_time_scale();
+        let a = Epoch::from_duration(da, built_in);
+        let b = Epoch::from_duration(db, built_in);
+        let ts = any_offset_time_scale();
+        let diff = b - a;
+        if diff != Duration::MAX && diff != Duration::MIN {
+            assert!(b.to_time_scale(ts) - a.to_time_scale(ts) == diff);
+        }
+    }
+
+    /// `==`, `Ord` and `Hash` of epochs agree, across the time scales above: two epochs are equal
+    /// if and only if `cmp` says `Equal`, if and only if they are the same TAI instant (which is
+    /// what `Hash` hashes), and `cmp` orders them as their TAI instants. Holds for every two
+    /// epochs, in any of the time scales above, that are not within two centuries of the bounds.
+    #[kani::proof]
+    #[kani::stub_verified(<crate::duration::Duration as core::ops::Add>::add)]
+    #[kani::stub_verified(<crate::duration::Duration as core::ops::Sub>::sub)]
+    #[kani::stub_verified(crate::epoch::Epoch::to_time_scale)]
+    fn kani_harness_Epoch_eq_ord_hash_consistent() {
+        let da: Duration = kani::any();
+        let db: Duration = kani::any();
+        kani::assume(far_from_bounds(da) && far_from_bounds(db));
+        let a = Epoch::from_duration(da, any_offset_time_scale());
+        let b = Epoch::from_duration(db, any_offset_time_scale());
+        let (ta, tb) = (a.to_tai_duration(), b.to_tai_duration());
+        assert!((a == b) == (a.cmp(&b) == core::cmp::Ordering::Equal));
+        assert!((a == b) == (ta == tb));
+        assert!(a.cmp(&b) == ta.cmp(&tb));
+        assert!(a.partial_cmp(&b) == Some(a.cmp(&b)));
+    }
+
     #[kani::proof]
     fn verify_from_ptp_seconds_contract() {
         let seconds: f64 = kani::any();
@@ -392,7 +695,8 @@ mod kani_harnesses {
     #[kani::proof]
     #[kani::stub_verified(crate::epoch::Epoch::to_time_scale)]
     fn kani_harness_to_time_scale() {
-        let ts: TimeScale = kani::any();
+        // The contract of `to_time_scale` only covers these time scales.
+        let ts: TimeScale = any_offset_time_scale();
         let __dur: Duration = kani::any();
         let callee = Epoch::from_duration(__dur, TimeScale::TAI);
         let _ = callee.to_time_scale(ts);
@@ -748,7 +1052,8 @@ mod kani_harnesses {
     #[kani::proof]
     #[kani::stub_verified(crate::epoch::Epoch::to_time_scale)]
     fn kani_harness_min() {
-        let other: Epoch = kani::any();
+        // The contract of `to_time_scale` only covers these time scales.
+        let other = Epoch::from_duration(kani::any(), any_offset_time_scale());
         let __dur: Duration = kani::any();
         let callee = Epoch::from_duration(__dur, TimeScale::TAI);
         let _ = callee.min(other);
@@ -757,7 +1062,8 @@ mod kani_harnesses {
     #[kani::proof]
     #[kani::stub_verified(crate::epoch::Epoch::to_time_scale)]
     fn kani_harness_max() {
-        let other: Epoch = kani::any();
+        // The contract of `to_time_scale` only covers these time scales.
+        let other = Epoch::from_duration(kani::any(), any_offset_time_scale());
         let __dur: Duration = kani::any();
         let callee = Epoch::from_duration(__dur, TimeScale::TAI);
         let _ = callee.max(other);
