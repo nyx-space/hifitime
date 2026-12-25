@@ -294,13 +294,20 @@ impl Mul<f64> for Unit {
 
 impl Unit {
     /// `const`-compatible copy of [Self::mul].
+    // The result is the product in nanoseconds, computed in f64 and truncated toward zero, when
+    // that product is less than 2^63 ns (about 292 years) in magnitude. Beyond that, the result
+    // comes from `Duration::from_total_nanoseconds`, whose exact value Kani 0.69.0 cannot prove
+    // in reasonable time, so the contract only states that it is normalized.
     #[cfg_attr(kani, kani::ensures(|result: &Duration| {
-        let (c, n) = result.to_parts();
-        n < NANOSECONDS_PER_CENTURY
-            || (c == i16::MAX && n == NANOSECONDS_PER_CENTURY)
-            || (c == i16::MIN && n == 0)
+        let total_ns = q * self.nanoseconds_i128() as f64;
+        result.is_normalized()
+            && (!(q < f64::MAX / self.nanoseconds_i128() as f64
+                && q > f64::MIN / self.nanoseconds_i128() as f64
+                && total_ns < 9.223372036854775807e18
+                && total_ns > -9.223372036854775807e18)
+                || result.total_ns() == (total_ns as i64) as i128)
     }))]
-    #[cfg_attr(kani, kani::requires(q.is_finite()))]
+    #[cfg_attr(kani, kani::panics_if(!q.is_finite()))]
     pub(crate) const fn const_multiply(self, q: f64) -> Duration {
         assert!(
             q.is_finite(),
