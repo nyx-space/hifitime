@@ -78,8 +78,13 @@ jobs:
             kani_args: "--harness verify_epoch_eq_ord_consistent"
 
           # Epoch proofs — heavy (100-266s each)
+          # These call Duration's `+` and `-` many times. By default, Kani asserts the contracts of
+          # the functions that a harness calls, i.e. proves them again at every call, which makes
+          # these harnesses take more than 10 minutes each; the contracts have their own proofs
+          # (duration-arithmetic), so --no-assert-contracts only removes that repetition.
           - module: epoch-proofs-heavy
             kani_args: >-
+              --no-assert-contracts
               --harness verify_next_weekday_at_midnight
               --harness verify_next_weekday_at_noon
               --harness verify_previous_weekday_at_midnight
@@ -180,10 +185,15 @@ jobs:
               --harness duration::kani_verif::kani_harnesses::kani_harness_Unit_const_multiply_week
               --harness duration::kani_verif::kani_harnesses::kani_harness_Unit_const_multiply_century
 
-          # The contract of Epoch::to_time_scale, one harness per pair of time scales (about 2
-          # seconds each, 56 harnesses).
-          - module: epoch-time-scale-contract
-            kani_args: "--harness epoch::kani_verif::kani_harness_Epoch_to_time_scale_"
+          # The contract of Epoch::to_time_scale, one harness per pair of time scales (56
+          # harnesses, about 30 seconds each including Kani's processing of the model), in two jobs
+          # of about 15 minutes.
+          - module: epoch-time-scale-contract-1
+            kani_args: >-
+              --harness epoch::kani_verif::kani_harness_Epoch_to_time_scale_tai_to_ --harness epoch::kani_verif::kani_harness_Epoch_to_time_scale_tt_to_ --harness epoch::kani_verif::kani_harness_Epoch_to_time_scale_gpst_to_ --harness epoch::kani_verif::kani_harness_Epoch_to_time_scale_gst_to_
+          - module: epoch-time-scale-contract-2
+            kani_args: >-
+              --harness epoch::kani_verif::kani_harness_Epoch_to_time_scale_bdt_to_ --harness epoch::kani_verif::kani_harness_Epoch_to_time_scale_qzsst_to_ --harness epoch::kani_verif::kani_harness_Epoch_to_time_scale_irnsst_to_ --harness epoch::kani_verif::kani_harness_Epoch_to_time_scale_et_to_ --harness epoch::kani_verif::kani_harness_Epoch_to_time_scale_tdb_to_ --harness epoch::kani_verif::kani_harness_Epoch_to_time_scale_utc_to_ --harness epoch::kani_verif::kani_harness_Epoch_to_time_scale_tcg_to_ --harness epoch::kani_verif::kani_harness_Epoch_to_time_scale_tcb_to_ --harness epoch::kani_verif::kani_harness_Epoch_to_time_scale_tl_to_ --harness epoch::kani_verif::kani_harness_Epoch_to_time_scale_tcl_to_
 
           # Epoch arithmetic and time scale properties that use the contracts above.
           # kani_harness_Epoch_difference_independent_of_time_scale takes about 7 minutes.

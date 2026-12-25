@@ -194,6 +194,7 @@ mod tests {
     macro_rules! repeat_test {
         ($test_name:ident, $bounds:expr) => {
             #[kani::proof]
+            #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
             fn $test_name() {
                 for pair in $bounds.windows(2) {
                     let seconds: f64 = kani::any();
@@ -255,6 +256,7 @@ fn verify_to_seconds_contract() {
 }
 
 #[kani::proof_for_contract(Duration::from_seconds)]
+#[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
 fn verify_from_seconds_contract() {
     let value: f64 = kani::any();
     let _ = Duration::from_seconds(value);
@@ -311,36 +313,42 @@ mod kani_harnesses {
     }
 
     #[kani::proof_for_contract(Duration::from_days)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Duration_from_days() {
         let value: f64 = kani::any();
         let _ = Duration::from_days(value);
     }
 
     #[kani::proof_for_contract(Duration::from_hours)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Duration_from_hours() {
         let value: f64 = kani::any();
         let _ = Duration::from_hours(value);
     }
 
     #[kani::proof_for_contract(Duration::from_seconds)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Duration_from_seconds() {
         let value: f64 = kani::any();
         let _ = Duration::from_seconds(value);
     }
 
     #[kani::proof_for_contract(Duration::from_milliseconds)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Duration_from_milliseconds() {
         let value: f64 = kani::any();
         let _ = Duration::from_milliseconds(value);
     }
 
     #[kani::proof_for_contract(Duration::from_microseconds)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Duration_from_microseconds() {
         let value: f64 = kani::any();
         let _ = Duration::from_microseconds(value);
     }
 
     #[kani::proof_for_contract(Duration::from_nanoseconds)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Duration_from_nanoseconds() {
         let value: f64 = kani::any();
         let _ = Duration::from_nanoseconds(value);
@@ -402,6 +410,10 @@ mod kani_harnesses {
     }
 
     #[kani::proof_for_contract(Duration::from_tz_offset)]
+    #[kani::stub_verified(<Duration as core::ops::Add>::add)]
+    #[kani::stub_verified(<Duration as core::ops::Neg>::neg)]
+    #[kani::stub_verified(Duration::from_truncated_nanoseconds)]
+    #[kani::stub_verified(Duration::from_total_nanoseconds)]
     fn kani_harness_Duration_from_tz_offset() {
         let sign: i8 = kani::any();
         let hours: i64 = kani::any();

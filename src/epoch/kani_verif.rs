@@ -450,6 +450,7 @@ mod kani_harnesses {
     use crate::*;
 
     #[kani::proof]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn formal_epoch_reciprocity_tai() {
         let duration: Duration = kani::any();
 
@@ -471,6 +472,7 @@ mod kani_harnesses {
     }
 
     #[kani::proof]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn formal_epoch_reciprocity_tt() {
         let duration: Duration = kani::any();
 
@@ -492,6 +494,7 @@ mod kani_harnesses {
     }
 
     #[kani::proof]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn formal_epoch_reciprocity_gpst() {
         let duration: Duration = kani::any();
 
@@ -513,6 +516,7 @@ mod kani_harnesses {
     }
 
     #[kani::proof]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn formal_epoch_reciprocity_gst() {
         let duration: Duration = kani::any();
 
@@ -539,6 +543,7 @@ mod kani_harnesses {
     }
 
     #[kani::proof]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn formal_epoch_reciprocity_bdt() {
         let duration: Duration = kani::any();
 
@@ -565,6 +570,7 @@ mod kani_harnesses {
     }
 
     #[kani::proof]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn formal_epoch_julian() {
         let days: f64 = kani::any();
 
@@ -890,6 +896,7 @@ mod kani_harnesses {
     }
 
     #[kani::proof]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn verify_from_ptp_seconds_contract() {
         let seconds: f64 = kani::any();
         kani::assume(seconds.is_finite());
@@ -997,12 +1004,14 @@ mod kani_harnesses {
     }
 
     #[kani::proof_for_contract(crate::epoch::Epoch::from_tai_seconds)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_tai_seconds() {
         let seconds: f64 = kani::any();
         let _ = Epoch::from_tai_seconds(seconds);
     }
 
     #[kani::proof_for_contract(crate::epoch::Epoch::from_tai_days)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_tai_days() {
         let days: f64 = kani::any();
         let _ = Epoch::from_tai_days(days);
@@ -1015,12 +1024,14 @@ mod kani_harnesses {
     }
 
     #[kani::proof_for_contract(crate::epoch::Epoch::from_utc_seconds)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_utc_seconds() {
         let seconds: f64 = kani::any();
         let _ = Epoch::from_utc_seconds(seconds);
     }
 
     #[kani::proof_for_contract(crate::epoch::Epoch::from_utc_days)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_utc_days() {
         let days: f64 = kani::any();
         let _ = Epoch::from_utc_days(days);
@@ -1051,12 +1062,14 @@ mod kani_harnesses {
     }
 
     #[kani::proof_for_contract(crate::epoch::Epoch::from_mjd_tai)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_mjd_tai() {
         let days: f64 = kani::any();
         let _ = Epoch::from_mjd_tai(days);
     }
 
     #[kani::proof_for_contract(crate::epoch::Epoch::from_mjd_in_time_scale)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_mjd_in_time_scale() {
         let days: f64 = kani::any();
         let time_scale: TimeScale = kani::any();
@@ -1064,42 +1077,49 @@ mod kani_harnesses {
     }
 
     #[kani::proof_for_contract(crate::epoch::Epoch::from_mjd_utc)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_mjd_utc() {
         let days: f64 = kani::any();
         let _ = Epoch::from_mjd_utc(days);
     }
 
     #[kani::proof_for_contract(crate::epoch::Epoch::from_mjd_gpst)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_mjd_gpst() {
         let days: f64 = kani::any();
         let _ = Epoch::from_mjd_gpst(days);
     }
 
     #[kani::proof_for_contract(crate::epoch::Epoch::from_mjd_qzsst)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_mjd_qzsst() {
         let days: f64 = kani::any();
         let _ = Epoch::from_mjd_qzsst(days);
     }
 
     #[kani::proof_for_contract(crate::epoch::Epoch::from_mjd_gst)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_mjd_gst() {
         let days: f64 = kani::any();
         let _ = Epoch::from_mjd_gst(days);
     }
 
     #[kani::proof_for_contract(crate::epoch::Epoch::from_mjd_bdt)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_mjd_bdt() {
         let days: f64 = kani::any();
         let _ = Epoch::from_mjd_bdt(days);
     }
 
     #[kani::proof_for_contract(crate::epoch::Epoch::from_jde_tai)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_jde_tai() {
         let days: f64 = kani::any();
         let _ = Epoch::from_jde_tai(days);
     }
 
     #[kani::proof_for_contract(crate::epoch::Epoch::from_jde_in_time_scale)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_jde_in_time_scale() {
         let days: f64 = kani::any();
         let time_scale: TimeScale = kani::any();
@@ -1107,36 +1127,42 @@ mod kani_harnesses {
     }
 
     #[kani::proof_for_contract(crate::epoch::Epoch::from_jde_utc)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_jde_utc() {
         let days: f64 = kani::any();
         let _ = Epoch::from_jde_utc(days);
     }
 
     #[kani::proof_for_contract(crate::epoch::Epoch::from_jde_gpst)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_jde_gpst() {
         let days: f64 = kani::any();
         let _ = Epoch::from_jde_gpst(days);
     }
 
     #[kani::proof_for_contract(crate::epoch::Epoch::from_jde_qzsst)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_jde_qzsst() {
         let days: f64 = kani::any();
         let _ = Epoch::from_jde_qzsst(days);
     }
 
     #[kani::proof_for_contract(crate::epoch::Epoch::from_jde_gst)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_jde_gst() {
         let days: f64 = kani::any();
         let _ = Epoch::from_jde_gst(days);
     }
 
     #[kani::proof_for_contract(crate::epoch::Epoch::from_jde_bdt)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_jde_bdt() {
         let days: f64 = kani::any();
         let _ = Epoch::from_jde_bdt(days);
     }
 
     #[kani::proof_for_contract(crate::epoch::Epoch::from_tt_seconds)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_tt_seconds() {
         let seconds: f64 = kani::any();
         let _ = Epoch::from_tt_seconds(seconds);
@@ -1149,6 +1175,7 @@ mod kani_harnesses {
     }
 
     #[kani::proof_for_contract(crate::epoch::Epoch::from_et_seconds)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_et_seconds() {
         let seconds_since_j2000: f64 = kani::any();
         let _ = Epoch::from_et_seconds(seconds_since_j2000);
@@ -1161,6 +1188,7 @@ mod kani_harnesses {
     }
 
     #[kani::proof_for_contract(crate::epoch::Epoch::from_tdb_seconds)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_tdb_seconds() {
         let seconds_j2000: f64 = kani::any();
         let _ = Epoch::from_tdb_seconds(seconds_j2000);
@@ -1173,6 +1201,7 @@ mod kani_harnesses {
     }
 
     #[kani::proof]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_jde_et() {
         let days: f64 = kani::any();
         kani::assume(days.is_finite());
@@ -1180,6 +1209,7 @@ mod kani_harnesses {
     }
 
     #[kani::proof]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_jde_tdb() {
         let days: f64 = kani::any();
         kani::assume(days.is_finite());
@@ -1187,12 +1217,14 @@ mod kani_harnesses {
     }
 
     #[kani::proof_for_contract(crate::epoch::Epoch::from_gpst_seconds)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_gpst_seconds() {
         let seconds: f64 = kani::any();
         let _ = Epoch::from_gpst_seconds(seconds);
     }
 
     #[kani::proof_for_contract(crate::epoch::Epoch::from_gpst_days)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_gpst_days() {
         let days: f64 = kani::any();
         let _ = Epoch::from_gpst_days(days);
@@ -1205,12 +1237,14 @@ mod kani_harnesses {
     }
 
     #[kani::proof_for_contract(crate::epoch::Epoch::from_qzsst_seconds)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_qzsst_seconds() {
         let seconds: f64 = kani::any();
         let _ = Epoch::from_qzsst_seconds(seconds);
     }
 
     #[kani::proof_for_contract(crate::epoch::Epoch::from_qzsst_days)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_qzsst_days() {
         let days: f64 = kani::any();
         let _ = Epoch::from_qzsst_days(days);
@@ -1223,12 +1257,14 @@ mod kani_harnesses {
     }
 
     #[kani::proof_for_contract(crate::epoch::Epoch::from_gst_seconds)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_gst_seconds() {
         let seconds: f64 = kani::any();
         let _ = Epoch::from_gst_seconds(seconds);
     }
 
     #[kani::proof_for_contract(crate::epoch::Epoch::from_gst_days)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_gst_days() {
         let days: f64 = kani::any();
         let _ = Epoch::from_gst_days(days);
@@ -1241,12 +1277,14 @@ mod kani_harnesses {
     }
 
     #[kani::proof_for_contract(crate::epoch::Epoch::from_bdt_seconds)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_bdt_seconds() {
         let seconds: f64 = kani::any();
         let _ = Epoch::from_bdt_seconds(seconds);
     }
 
     #[kani::proof_for_contract(crate::epoch::Epoch::from_bdt_days)]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_bdt_days() {
         let days: f64 = kani::any();
         let _ = Epoch::from_bdt_days(days);
@@ -1265,6 +1303,7 @@ mod kani_harnesses {
     }
 
     #[kani::proof]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_unix_seconds() {
         let seconds: f64 = kani::any();
         kani::assume(seconds.is_finite());
@@ -1272,6 +1311,7 @@ mod kani_harnesses {
     }
 
     #[kani::proof]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_unix_milliseconds() {
         let millisecond: f64 = kani::any();
         kani::assume(millisecond.is_finite());
@@ -1306,6 +1346,7 @@ mod kani_harnesses {
     }
 
     #[kani::proof]
+    #[kani::stub_verified(crate::timeunits::Unit::const_multiply)]
     fn kani_harness_Epoch_from_day_of_year() {
         let year: i32 = kani::any();
         let days: f64 = kani::any();
