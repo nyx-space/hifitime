@@ -346,6 +346,17 @@ fn datetime_invalid_dates() {
     assert!(!is_gregorian_valid(2001, 2, 29, 22, 8, 47, 0));
     assert!(!is_gregorian_valid(2016, 12, 31, 23, 59, 61, 0));
     assert!(!is_gregorian_valid(2015, 6, 30, 23, 59, 61, 0));
+
+    // The last valid nanosecond of a day, and the first values past each bound.
+    assert!(is_gregorian_valid(2020, 1, 1, 23, 59, 59, 999_999_999));
+    assert!(!is_gregorian_valid(2020, 1, 1, 23, 59, 59, 1_000_000_000));
+    assert!(!is_gregorian_valid(2020, 1, 1, 24, 0, 0, 0));
+    assert!(!is_gregorian_valid(2020, 1, 1, 24, 59, 59, 0));
+    assert!(Epoch::maybe_from_gregorian_utc(2020, 1, 1, 24, 59, 59, 0).is_err());
+
+    // The check for a leap second must not overflow in the last representable year.
+    assert!(is_gregorian_valid(i32::MAX, 12, 31, 23, 59, 59, 0));
+    assert!(!is_gregorian_valid(i32::MAX, 12, 31, 23, 59, 60, 0));
 }
 
 #[test]
