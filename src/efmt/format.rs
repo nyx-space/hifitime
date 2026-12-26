@@ -186,6 +186,13 @@ impl Format {
         let s = s_in.trim();
 
         for (idx, char) in s.char_indices() {
+            // The sign of the offset is not a part of its hours.
+            if cur_token == Token::OffsetHours && idx == prev_idx && matches!(char, '+' | '-') {
+                offset_sign = if char == '-' { -1 } else { 1 };
+                prev_idx += 1;
+                continue;
+            }
+
             let reached_fixed_length = cur_item.sep_char.is_none()
                 && cur_item.second_sep_char.is_none()
                 && !cur_item.optional
@@ -218,19 +225,17 @@ impl Format {
                 }
 
                 if cur_token == Token::Timescale {
-                    // Then we match the timescale directly.
-                    if idx != s.len() - 1 {
-                        if !s.is_char_boundary(idx) {
-                            return Err(HifitimeError::Parse {
-                                source: ParsingError::ISO8601,
-                                details: "invalid character boundary",
-                            });
-                        }
-                        // We have some remaining characters, so let's parse those in the only formats we know.
-                        ts = TimeScale::from_str(s[idx..].trim()).with_context(|_| ParseSnafu {
+                    // Then we match the timescale directly, it's what remains of the string.
+                    if !s.is_char_boundary(prev_idx) {
+                        return Err(HifitimeError::Parse {
+                            source: ParsingError::ISO8601,
+                            details: "invalid character boundary",
+                        });
+                    }
+                    ts =
+                        TimeScale::from_str(s[prev_idx..].trim()).with_context(|_| ParseSnafu {
                             details: "when parsing from format string",
                         })?;
-                    }
                     break;
                 }
                 // `Z` stands for UTC, which is the default time scale, but the token in
@@ -408,18 +413,9 @@ impl Format {
                 if prev_token == Token::OffsetHours {
                     // The offset minutes follow the offset hours, as in `+05:30`.
                     cur_token = Token::OffsetMinutes;
-                } else if cur_token == Token::OffsetHours {
-                    // If we are about to parse an hours offset, we need to set the sign now.
-                    let sign_idx = if reached_fixed_length { idx + 1 } else { idx };
-                    if sign_idx < s.len()
-                        && s.is_char_boundary(sign_idx)
-                        && s[sign_idx..].starts_with('-')
-                    {
-                        offset_sign = -1;
-                    }
-                    // Skip the sign. When the sign ended the previous value, `prev_idx`
-                    // already points past it.
-                    prev_idx = sign_idx + 1;
+                } else if cur_token == Token::OffsetHours && char == '-' {
+                    // The sign ended the previous value, as in `%f%z`.
+                    offset_sign = -1;
                 }
             }
         }
