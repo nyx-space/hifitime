@@ -665,7 +665,8 @@ pub const fn is_gregorian_valid(
         && day == usual_days_per_month(month)
         && hour == 23
         && minute == 59
-        && ((month == 6 && july_years(year)) || (month == 12 && january_years(year + 1)))
+        && ((month == 6 && july_years(year))
+            || (month == 12 && year < i32::MAX && january_years(year + 1)))
     {
         60
     } else {
@@ -676,10 +677,10 @@ pub const fn is_gregorian_valid(
         || month > 12
         || day == 0
         || day > 31
-        || hour > 24
+        || hour > 23
         || minute > 59
         || second > max_seconds
-        || nanos > NANOSECONDS_PER_SECOND_U32
+        || nanos >= NANOSECONDS_PER_SECOND_U32
     {
         return false;
     }

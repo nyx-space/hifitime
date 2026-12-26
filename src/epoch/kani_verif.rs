@@ -376,8 +376,6 @@ mod kani_harnesses {
         let minute: u8 = kani::any();
         let second: u8 = kani::any();
         let nanos: u32 = kani::any();
-        // Avoid overflow in `january_years(year + 1)` inside is_gregorian_valid
-        kani::assume(year < i32::MAX);
         let _ = is_gregorian_valid(year, month, day, hour, minute, second, nanos);
     }
 
