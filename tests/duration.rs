@@ -724,6 +724,41 @@ fn std_time_duration() {
 }
 
 #[test]
+fn test_compose_exact() {
+    // The number of nanoseconds in these numbers of days does not fit in the mantissa of an f64.
+    for days in [(1_u64 << 23) + 1, 9_000_003, 100_000_001] {
+        let expected = (days as i64).days();
+        assert_eq!(Duration::compose(1, days, 0, 0, 0, 0, 0, 0), expected);
+        assert_eq!(Duration::compose(-1, days, 0, 0, 0, 0, 0, 0), -expected);
+    }
+
+    let max_f64_int = 1_u64 << 53;
+    assert_eq!(
+        Duration::compose(1, 0, 0, 0, 0, 0, 0, max_f64_int + 1).total_nanoseconds(),
+        i128::from(max_f64_int) + 1
+    );
+
+    // Composing a decomposed duration returns the initial duration.
+    for duration in [
+        9_000_003.days() + 23.hours() + 59.minutes() + 59.seconds() + 999_999_999.nanoseconds(),
+        -(8_388_609.days() + 1.nanoseconds()),
+        Duration::MAX - 1.nanoseconds(),
+        Duration::MIN + 1.nanoseconds(),
+    ] {
+        let (sign, days, hours, minutes, seconds, ms, us, ns) = duration.decompose();
+        assert_eq!(
+            Duration::compose(sign, days, hours, minutes, seconds, ms, us, ns),
+            duration
+        );
+    }
+
+    // Saturates at the bounds.
+    let m = u64::MAX;
+    assert_eq!(Duration::compose(1, m, m, m, m, m, m, m), Duration::MAX);
+    assert_eq!(Duration::compose(-1, m, m, m, m, m, m, m), Duration::MIN);
+}
+
+#[test]
 fn test_decompose() {
     let pos = 5 * Unit::Hour + 256 * Unit::Millisecond + Unit::Nanosecond;
 
