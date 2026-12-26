@@ -65,4 +65,60 @@ mod kani_harnesses {
         let callee: Weekday = kani::any();
         let _ = callee.to_c89_weekday();
     }
+
+    // Weekday arithmetic. nyx-space/hifitime#560 fixed `Weekday + u8` (which overflowed for
+    // offsets above 249) and `Weekday - u8` (which was wrong for offsets above 127): these
+    // harnesses prove the fixed behavior for every weekday and every offset.
+
+    /// `weekday + n` is the weekday `n` days after `weekday`, for every `n: u8`, and never panics.
+    #[kani::proof]
+    fn kani_harness_Weekday_add_u8() {
+        let weekday: Weekday = kani::any();
+        let n: u8 = kani::any();
+        let later = weekday + n;
+        assert!(u16::from(u8::from(later)) == (u16::from(u8::from(weekday)) + u16::from(n)) % 7);
+    }
+
+    /// `weekday - n` is the weekday `n` days before `weekday`, for every `n: u8`, and never panics.
+    #[kani::proof]
+    fn kani_harness_Weekday_sub_u8() {
+        let weekday: Weekday = kani::any();
+        let n: u8 = kani::any();
+        let earlier = weekday - n;
+        assert!(
+            i16::from(u8::from(earlier))
+                == (i16::from(u8::from(weekday)) - i16::from(n)).rem_euclid(7)
+        );
+    }
+
+    /// Going `n` days forward then `n` days back gives the same weekday, and the weekdays repeat
+    /// every 7 days: `(w + n) - n == w`, `(w - n) + n == w` and `w + 7 == w`, for every `n: u8`.
+    #[kani::proof]
+    fn kani_harness_Weekday_add_sub_inverse() {
+        let weekday: Weekday = kani::any();
+        let n: u8 = kani::any();
+        assert!((weekday + n) - n == weekday);
+        assert!((weekday - n) + n == weekday);
+        assert!(weekday + 7 == weekday);
+    }
+
+    /// `a - b` (a `Duration`) is the number of whole days to go forward from `a` to reach `b`:
+    /// between 0 and 6 days, with `a + days == b`, and `(a - b) + (b - a)` is 0 days if `a == b`
+    /// and 7 days otherwise.
+    #[kani::proof]
+    fn kani_harness_Weekday_sub_weekday() {
+        use crate::Unit;
+        let a: Weekday = kani::any();
+        let b: Weekday = kani::any();
+        let days =
+            (i8::try_from(u8::from(b)).unwrap() - i8::try_from(u8::from(a)).unwrap()).rem_euclid(7);
+        assert!(a - b == i64::from(days) * Unit::Day);
+        assert!(a + days as u8 == b);
+        let round_trip = (a - b) + (b - a);
+        if a == b {
+            assert!(round_trip == Duration::ZERO);
+        } else {
+            assert!(round_trip == 7 * Unit::Day);
+        }
+    }
 }

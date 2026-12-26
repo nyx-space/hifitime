@@ -273,7 +273,9 @@ impl Epoch {
         if year >= HIFITIME_REF_YEAR {
             // Add days until, but not including, current year.
             let mut y = HIFITIME_REF_YEAR;
-            #[cfg_attr(kani, kani::loop_invariant(y >= HIFITIME_REF_YEAR && y <= year))]
+            #[cfg_attr(kani, kani::loop_invariant(
+                y >= HIFITIME_REF_YEAR && y <= year && duration_wrt_ref.is_normalized()
+            ))]
             while y < year {
                 if is_leap_year(y) {
                     duration_wrt_ref += Unit::Day;
@@ -283,7 +285,9 @@ impl Epoch {
         } else {
             // Remove days
             let mut y = year;
-            #[cfg_attr(kani, kani::loop_invariant(y >= year && y <= HIFITIME_REF_YEAR))]
+            #[cfg_attr(kani, kani::loop_invariant(
+                y >= year && y <= HIFITIME_REF_YEAR && duration_wrt_ref.is_normalized()
+            ))]
             while y < HIFITIME_REF_YEAR {
                 if is_leap_year(y) {
                     duration_wrt_ref -= Unit::Day;
@@ -652,6 +656,17 @@ impl Epoch {
 
 #[must_use]
 /// Returns true if the provided Gregorian date is valid. Leap second days may have 60 seconds.
+// The contract states what this function accepts. It differs from a valid date and time in two
+// places: it accepts the hour 24 (with any minute and second), and 1_000_000_000
+// nanoseconds. It panics on an arithmetic overflow for the last minute of the year i32::MAX.
+#[cfg_attr(kani, kani::panics_if(
+    year == i32::MAX && month == 12 && day == 31 && hour == 23 && minute == 59
+))]
+#[cfg_attr(kani, kani::ensures(|valid: &bool| {
+    *valid == crate::epoch::kani_verif::spec_is_gregorian_valid(
+        year, month, day, hour, minute, second, nanos,
+    )
+}))]
 pub const fn is_gregorian_valid(
     year: i32,
     month: u8,

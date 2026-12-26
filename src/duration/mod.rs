@@ -36,7 +36,7 @@ use pyo3::prelude::pyclass;
 use num_traits::Float;
 
 #[cfg(kani)]
-mod kani_verif;
+pub(crate) mod kani_verif;
 
 pub const DAYS_PER_CENTURY_U64: u64 = 36_525;
 pub const NANOSECONDS_PER_MICROSECOND: u64 = 1_000;
@@ -144,9 +144,7 @@ impl Duration {
     #[must_use]
     /// Create a normalized duration from its parts
     #[cfg_attr(kani, kani::ensures(|result: &Self| {
-        result.nanoseconds < NANOSECONDS_PER_CENTURY
-            || result.parts_are_equal(Self::MAX)
-            || result.parts_are_equal(Self::MIN)
+        *result == kani_verif::spec_duration(centuries as i64, nanoseconds as i128)
     }))]
     pub const fn from_parts(centuries: i16, nanoseconds: u64) -> Self {
         Self {
@@ -158,11 +156,7 @@ impl Duration {
 
     #[must_use]
     /// Converts the total nanoseconds as i128 into this Duration (saving 48 bits)
-    #[cfg_attr(kani, kani::ensures(|result: &Self| {
-        result.nanoseconds < NANOSECONDS_PER_CENTURY
-            || result.parts_are_equal(Self::MAX)
-            || result.parts_are_equal(Self::MIN)
-    }))]
+    #[cfg_attr(kani, kani::ensures(|result: &Self| result.is_normalized()))]
     pub const fn from_total_nanoseconds(nanos: i128) -> Self {
         // In this function, we simply check that the input data can be casted. The `normalize` function will check whether more work needs to be done.
         if nanos == 0 {
@@ -186,9 +180,7 @@ impl Duration {
     #[must_use]
     /// Create a new duration from the truncated nanoseconds (+/- 2927.1 years of duration)
     #[cfg_attr(kani, kani::ensures(|result: &Self| {
-        result.nanoseconds < NANOSECONDS_PER_CENTURY
-            || result.parts_are_equal(Self::MAX)
-            || result.parts_are_equal(Self::MIN)
+        result.is_normalized() && result.total_ns() == nanos as i128
     }))]
     pub const fn from_truncated_nanoseconds(nanos: i64) -> Self {
         if nanos < 0 {
@@ -359,9 +351,7 @@ impl Duration {
 
     /// Return the normalized equivalent of a [Duration].
     #[cfg_attr(kani, kani::ensures(|result: &Self| {
-        result.nanoseconds < NANOSECONDS_PER_CENTURY
-            || result.parts_are_equal(Self::MAX)
-            || result.parts_are_equal(Self::MIN)
+        *result == kani_verif::spec_duration(old(self.centuries) as i64, old(self.nanoseconds) as i128)
     }))]
     const fn as_normalized(self) -> Self {
         let mut normalized_self = self;

@@ -78,11 +78,15 @@ mod kani_harnesses {
     #[kani::proof]
     #[kani::stub_verified(epoch::Epoch::to_time_scale)]
     fn kani_harness_Formatter_to_time_scale() {
+        // The contract of `to_time_scale` only covers the time scales that are a constant offset
+        // from TAI.
         let dur: Duration = kani::any();
         let time_scale: TimeScale = kani::any();
+        kani::assume(crate::epoch::kani_verif::is_offset_time_scale(time_scale));
         let epoch = Epoch::from_duration(dur, time_scale);
         let format: Format = kani::any();
         let time_scale: TimeScale = kani::any();
+        kani::assume(crate::epoch::kani_verif::is_offset_time_scale(time_scale));
         let _ = Formatter::to_time_scale(epoch, format, time_scale);
     }
 
