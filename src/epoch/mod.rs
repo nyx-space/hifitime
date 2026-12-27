@@ -9,6 +9,7 @@
  */
 mod formatting;
 mod gregorian;
+pub(crate) use gregorian::is_leap_year;
 pub mod initializers;
 mod ops;
 mod with_funcs;
