@@ -464,3 +464,53 @@ fn weekday_matches_the_formatted_date() {
         })
     );
 }
+
+#[cfg(feature = "std")]
+#[test]
+fn parse_offset_token() {
+    for (offset, want) in [
+        ("-05:30", "2024-02-09T08:34:05 UTC"),
+        ("+05:30", "2024-02-08T21:34:05 UTC"),
+        ("-0530", "2024-02-09T08:34:05 UTC"),
+        ("+05", "2024-02-08T22:04:05 UTC"),
+        ("-00:30", "2024-02-09T03:34:05 UTC"),
+        ("Z", "2024-02-09T03:04:05 UTC"),
+    ] {
+        for (date, format) in [
+            ("2024-02-09T03:04:05", "%Y-%m-%dT%H:%M:%S%z"),
+            ("2024-02-09T03:04:05 ", "%Y-%m-%dT%H:%M:%S %z"),
+            ("2024-02-09T03:04:05.0", "%Y-%m-%dT%H:%M:%S.%f%z"),
+            ("Fri, 09 Feb 2024 03:04:05 ", "%a, %d %b %Y %H:%M:%S %z"),
+        ] {
+            let input = format!("{date}{offset}");
+            let epoch = Format::from_str(format).unwrap().parse(&input).unwrap();
+            assert_eq!(epoch, Epoch::from_str(want).unwrap(), "{input}");
+        }
+    }
+}
+
+#[cfg(feature = "std")]
+#[test]
+fn parse_time_scale_token() {
+    for scale in ["TAI", "TT", "TDB", "GPST", "UTC"] {
+        for (date, format) in [
+            ("2024-02-09T03:04:05", "%Y-%m-%dT%H:%M:%S %T"),
+            ("2024-02-09T03:04:05.500000000", "%Y-%m-%dT%H:%M:%S.%f %T"),
+        ] {
+            let input = format!("{date} {scale}");
+            let format = Format::from_str(format).unwrap();
+            let epoch = format.parse(&input).unwrap();
+            assert_eq!(epoch, Epoch::from_str(&input).unwrap());
+            assert_eq!(
+                epoch.time_scale,
+                Epoch::from_str(&input).unwrap().time_scale
+            );
+            assert_eq!(format!("{}", Formatter::new(epoch, format)), input);
+        }
+    }
+
+    assert!(Format::from_str("%Y-%m-%d %T")
+        .unwrap()
+        .parse("2024-02-09 XYZ")
+        .is_err());
+}
