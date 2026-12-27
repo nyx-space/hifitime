@@ -11,6 +11,7 @@
 use snafu::ResultExt;
 
 use super::formatter::Item;
+use crate::epoch::is_leap_year;
 use crate::errors::ParseSnafu;
 use crate::{
     parser::{truncate_subseconds, Token},
@@ -190,6 +191,16 @@ impl Format {
             if cur_token == Token::OffsetHours && idx == prev_idx && matches!(char, '+' | '-') {
                 offset_sign = if char == '-' { -1 } else { 1 };
                 prev_idx += 1;
+                continue;
+            }
+
+            // The decimal point is a part of the day of year.
+            if cur_token == Token::DayOfYear
+                && char == '.'
+                && idx != s.len() - 1
+                && !cur_item.sep_char_is(char)
+                && !cur_item.second_sep_char_is(char)
+            {
                 continue;
             }
 
@@ -429,6 +440,18 @@ impl Format {
 
         let epoch = match day_of_year {
             Some(days) => {
+                // The first day of the year is day 1, and only leap years have a day 366.
+                let end = if is_leap_year(decomposed[0]) {
+                    367.0
+                } else {
+                    366.0
+                };
+                if !(1.0..end).contains(&days) {
+                    return Err(HifitimeError::Parse {
+                        source: ParsingError::ValueError,
+                        details: "invalid day of year",
+                    });
+                }
                 // Parse the elapsed time in the given day
                 let elapsed = (decomposed[3] as i64) * Unit::Hour
                     + (decomposed[4] as i64) * Unit::Minute
@@ -678,6 +701,34 @@ fn gh_248_regression() {
     let e = Epoch::from_format_str("2023-117T12:55:26", "%Y-%jT%H:%M:%S").unwrap();
 
     assert_eq!(format!("{e}"), "2023-04-27T12:55:26 UTC");
+}
+
+#[cfg(feature = "std")]
+#[test]
+fn test_parse_day_of_year() {
+    for (s, fmt, expected) in [
+        ("2023-001", "%Y-%j", "2023-01-01T00:00:00 UTC"),
+        ("2023-365", "%Y-%j", "2023-12-31T00:00:00 UTC"),
+        ("2024-366", "%Y-%j", "2024-12-31T00:00:00 UTC"),
+        ("2024-366.5", "%Y-%J", "2024-12-31T12:00:00 UTC"),
+        ("60.25 2024", "%J %Y", "2024-02-29T06:00:00 UTC"),
+        ("2024-060.5 TAI", "%Y-%J %T", "2024-02-29T12:00:00 TAI"),
+    ] {
+        let e = Epoch::from_format_str(s, fmt).unwrap();
+        assert_eq!(format!("{e}"), expected);
+    }
+
+    for (s, fmt) in [
+        ("2023-000", "%Y-%j"),
+        ("2023-366", "%Y-%j"),
+        ("2024-000", "%Y-%j"),
+        ("2024-367", "%Y-%j"),
+        ("2023-0.5", "%Y-%J"),
+        ("2023-366.0", "%Y-%J"),
+        ("2024-367.0", "%Y-%J"),
+    ] {
+        assert!(Epoch::from_format_str(s, fmt).is_err(), "{s} {fmt}");
+    }
 }
 
 #[cfg(feature = "std")]
