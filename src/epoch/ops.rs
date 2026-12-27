@@ -268,14 +268,15 @@ impl Epoch {
     }
 
     #[must_use]
-    /// Returns the weekday in provided time scale **ASSUMING** that the reference epoch of that time scale is a Monday.
-    /// You _probably_ do not want to use this. You probably either want `weekday()` or `weekday_utc()`.
-    /// Several time scales do _not_ have a reference day that's on a Monday, e.g. BDT.
+    /// Returns the weekday of the Gregorian date of this epoch in the provided time scale.
     /// :type time_scale: TimeScale
     /// :rtype: Weekday
     pub fn weekday_in_time_scale(&self, time_scale: TimeScale) -> Weekday {
         // Count whole days with integers: in f64, the last nanoseconds of a day round up to the next day.
-        let days = self.to_duration_in_time_scale(time_scale).whole_days();
+        // Count them from J1900, a Monday, because the reference epoch of a time scale may be another weekday.
+        let duration_wrt_j1900 =
+            self.to_duration_in_time_scale(time_scale) + time_scale.gregorian_epoch_offset();
+        let days = duration_wrt_j1900.whole_days();
         (days.rem_euclid(DAYS_PER_WEEK_I64) as u8).into()
     }
 
@@ -315,7 +316,7 @@ impl Epoch {
     /// :type weekday: Weekday
     /// :rtype: Epoch
     pub fn next(&self, weekday: Weekday) -> Self {
-        let delta_days = self.gregorian_weekday() - weekday;
+        let delta_days = self.weekday_in_time_scale(self.time_scale) - weekday;
         if delta_days == Duration::ZERO {
             *self + 7 * Unit::Day
         } else {
@@ -355,7 +356,7 @@ impl Epoch {
     /// :type weekday: Weekday
     /// :rtype: Epoch
     pub fn previous(&self, weekday: Weekday) -> Self {
-        let delta_days = weekday - self.gregorian_weekday();
+        let delta_days = weekday - self.weekday_in_time_scale(self.time_scale);
         if delta_days == Duration::ZERO {
             *self - 7 * Unit::Day
         } else {

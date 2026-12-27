@@ -3,7 +3,7 @@ extern crate core;
 
 use core::str::FromStr;
 
-use hifitime::{Duration, Epoch, ParsingError, TimeUnits, Unit, Weekday};
+use hifitime::{Duration, Epoch, ParsingError, TimeScale, TimeUnits, Unit, Weekday};
 
 #[test]
 fn test_basic_ops() {
@@ -327,4 +327,31 @@ fn test_next_previous_near_midnight() {
         epoch.previous_weekday_at_midnight(Weekday::Monday),
         Epoch::from_gregorian_utc_at_midnight(2019, 12, 30)
     );
+}
+
+#[test]
+fn test_weekday_in_time_scale() {
+    // 05 January 2020 was a Sunday, whatever the weekday of the reference epoch of the time scale.
+    for ts in [
+        TimeScale::TAI,
+        TimeScale::TT,
+        TimeScale::ET,
+        TimeScale::TDB,
+        TimeScale::UTC,
+        TimeScale::GPST,
+        TimeScale::GST,
+        TimeScale::BDT,
+        TimeScale::QZSST,
+        TimeScale::IRNSST,
+    ] {
+        for (hour, minute, second) in [(0, 0, 10), (12, 0, 0), (23, 59, 50)] {
+            let epoch = Epoch::from_gregorian_hms(2020, 1, 5, hour, minute, second, ts);
+            assert_eq!(epoch.weekday_in_time_scale(ts), Weekday::Sunday, "{epoch}");
+        }
+    }
+
+    // The last seconds of the UTC day are already Monday in TAI.
+    let epoch = Epoch::from_gregorian_utc_hms(2020, 1, 5, 23, 59, 50);
+    assert_eq!(epoch.weekday_in_time_scale(TimeScale::UTC), Weekday::Sunday);
+    assert_eq!(epoch.weekday_in_time_scale(TimeScale::TAI), Weekday::Monday);
 }

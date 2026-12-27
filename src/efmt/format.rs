@@ -450,11 +450,11 @@ impl Format {
 
         if let Some(weekday) = weekday {
             // Check that the weekday is correct
-            if weekday != epoch.gregorian_weekday() {
+            if weekday != epoch.weekday_in_time_scale(epoch.time_scale) {
                 return Err(HifitimeError::Parse {
                     source: ParsingError::WeekdayMismatch {
                         found: weekday,
-                        expected: epoch.gregorian_weekday(),
+                        expected: epoch.weekday_in_time_scale(epoch.time_scale),
                     },
                     details: "weekday and day number do not match",
                 });
