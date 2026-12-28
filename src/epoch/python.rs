@@ -919,7 +919,7 @@ impl Epoch {
     }
 
     fn __getnewargs__(&self) -> Result<(String,), PyErr> {
-        Ok((format!("{self:?}"),))
+        Ok((format!("{self}"),))
     }
 
     #[classmethod]
