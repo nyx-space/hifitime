@@ -3155,6 +3155,43 @@ fn regression_test_gh_565_non_finite_epoch() {
     }
 }
 
+#[test]
+fn regression_test_gh_576_numeric_epoch_time_scale_names() {
+    use core::str::FromStr;
+
+    for (name, ts) in [
+        ("TAI", TimeScale::TAI),
+        ("TT", TimeScale::TT),
+        ("GPS", TimeScale::GPST),
+        ("GPST", TimeScale::GPST),
+        ("GAL", TimeScale::GST),
+        ("GST", TimeScale::GST),
+        ("BDS", TimeScale::BDT),
+        ("BDT", TimeScale::BDT),
+        ("QZSS", TimeScale::QZSST),
+        ("QZSST", TimeScale::QZSST),
+        ("IRN", TimeScale::IRNSST),
+        ("IRNSS", TimeScale::IRNSST),
+        ("IRNSST", TimeScale::IRNSST),
+    ] {
+        for (s, seconds) in [
+            (format!("SEC 1234.5 {name}"), 1234.5),
+            (format!("SEC 0{name}"), 0.0),
+        ] {
+            let epoch = Epoch::from_str(&s).unwrap();
+            assert_eq!(epoch.time_scale, ts, "{s}");
+            assert_eq!(epoch.duration, seconds.seconds(), "{s}");
+        }
+
+        if ts != TimeScale::TT {
+            let s = format!("MJD 60310.25 {name}");
+            let epoch = Epoch::from_str(&s).unwrap();
+            assert_eq!(epoch.time_scale, ts, "{s}");
+            assert_eq!(epoch, Epoch::from_mjd_in_time_scale(60310.25, ts), "{s}");
+        }
+    }
+}
+
 /// TT, TCG and TCB all read 1977-01-01T00:00:32.184 at T0 = 1977-01-01T00:00:00 TAI
 /// (IAU 1991 Resolution A4, 2000 Resolution B1.9, 2006 Resolution B3).
 #[test]

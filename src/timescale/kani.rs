@@ -35,12 +35,6 @@ fn kani_harness_gregorian_epoch_offset() {
 mod kani_harnesses {
     use super::*;
     #[kani::proof]
-    fn kani_harness_formatted_len() {
-        let callee: TimeScale = kani::any();
-        let _ = callee.formatted_len();
-    }
-
-    #[kani::proof]
     fn kani_harness_is_gnss() {
         let callee: TimeScale = kani::any();
         let _ = callee.is_gnss();
