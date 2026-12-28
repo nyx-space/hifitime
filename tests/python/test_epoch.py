@@ -50,6 +50,24 @@ def test_strtime():
     assert int(MonthName.August) == 8
 
 
+def test_pickle_keeps_time_scale():
+    """
+    Pickling (used by copy and multiprocessing) must not convert the epoch to UTC
+    """
+    epoch = Epoch("2024-03-10T00:00:00 GPST")
+    copied = pickle.loads(pickle.dumps(epoch))
+    assert copied.time_scale == TimeScale.GPST
+    assert str(copied) == "2024-03-10T00:00:00 GPST"
+    # GPS week 2305 starts on 2024-03-10
+    assert copied.to_time_of_week() == (2305, 0)
+
+    for ts in ["TAI", "TT", "ET", "TDB", "UTC", "GST", "BDT", "QZSST", "IRNSST", "TCG", "TCB"]:
+        epoch = Epoch(f"2024-03-10T12:34:56.123456789 {ts}")
+        copied = pickle.loads(pickle.dumps(epoch))
+        assert copied.time_scale == epoch.time_scale
+        assert copied.duration == epoch.duration
+
+
 def test_utcnow():
     epoch = Epoch.system_now()
     try:
