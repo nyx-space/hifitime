@@ -64,6 +64,11 @@ macro_rules! impl_ops_for_type {
         #[allow(clippy::suspicious_arithmetic_impl)]
         impl Div<$type> for Duration {
             type Output = Duration;
+            // Panics exactly when the divisor, converted to a whole number of nanoseconds, is zero
+            // (or, for an f64, is not finite): `d / 0` and, for an f64, `d / 0.5`.
+            #[cfg_attr(kani, kani::requires(self.is_normalized()))]
+            #[cfg_attr(kani, kani::panics_if(super::kani_verif::KaniDivisor::div_panics(q)))]
+            #[cfg_attr(kani, kani::ensures(|result: &Duration| result.is_normalized()))]
             fn div(self, q: $type) -> Self::Output {
                 Duration::from_total_nanoseconds(
                     self.total_nanoseconds()
@@ -160,6 +165,14 @@ impl Add for Duration {
     /// ## Examples
     /// + `Duration { centuries: 0, nanoseconds: 1 }` is a positive duration of zero centuries and one nanosecond.
     /// + `Duration { centuries: -1, nanoseconds: 1 }` is a negative duration representing "one century before zero minus one nanosecond"
+    #[cfg_attr(kani, kani::requires(self.is_normalized() && rhs.is_normalized()))]
+    #[cfg_attr(kani, kani::ensures(|result: &Duration| {
+        *result
+            == super::kani_verif::spec_duration(
+                old(self.centuries) as i64 + old(rhs.centuries) as i64,
+                old(self.nanoseconds) as i128 + old(rhs.nanoseconds) as i128,
+            )
+    }))]
     fn add(mut self, mut rhs: Self) -> Duration {
         // Ensure that the durations are normalized to avoid extra logic to handle under/overflows
         self.normalize();
@@ -276,6 +289,14 @@ impl Sub for Duration {
     /// let one_ns = Duration::from_parts(0, 1);
     /// assert_eq!(Duration::MIN - one_ns, Duration::MIN);
     /// ```
+    #[cfg_attr(kani, kani::requires(self.is_normalized() && rhs.is_normalized()))]
+    #[cfg_attr(kani, kani::ensures(|result: &Duration| {
+        *result
+            == super::kani_verif::spec_duration(
+                old(self.centuries) as i64 - old(rhs.centuries) as i64,
+                old(self.nanoseconds) as i128 - old(rhs.nanoseconds) as i128,
+            )
+    }))]
     fn sub(mut self, mut rhs: Self) -> Self {
         // Ensure that the durations are normalized to avoid extra logic to handle under/overflows
         self.normalize();
@@ -354,6 +375,15 @@ impl SubAssign<Unit> for Duration {
 impl Neg for Duration {
     type Output = Self;
 
+    /// The range of durations is symmetric, so the negation is always exact.
+    #[cfg_attr(kani, kani::requires(self.is_normalized()))]
+    #[cfg_attr(kani, kani::ensures(|result: &Duration| {
+        *result
+            == super::kani_verif::spec_duration(
+                -(old(self.centuries) as i64),
+                -(old(self.nanoseconds) as i128),
+            )
+    }))]
     fn neg(self) -> Self::Output {
         if self == Self::MIN {
             Self::MAX

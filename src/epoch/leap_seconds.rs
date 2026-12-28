@@ -150,6 +150,14 @@ impl LatestLeapSeconds {
     }
 }
 
+#[cfg(kani)]
+impl LatestLeapSeconds {
+    /// The embedded leap second table, for the specification of the leap second lookup.
+    pub(crate) fn kani_table() -> &'static [LeapSecond; 42] {
+        &LATEST_LEAP_SECONDS
+    }
+}
+
 impl Default for LatestLeapSeconds {
     fn default() -> Self {
         Self {

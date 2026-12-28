@@ -65,4 +65,9 @@ jobs:
       - name: Kani Rust Verifier
         uses: model-checking/kani-github-action@v1.1
         with:
-          args: -j 1 --output-format=terse -Z function-contracts -Z loop-contracts -Z stubbing ${{ matrix.kani_args }}
+          # --no-assert-contracts: by default, Kani asserts the contracts of the functions that a
+          # harness calls, i.e. proves them again at every call. The contracts have their own
+          # proofs (kani-verifier.yml); with the contracts of Duration's arithmetic, the
+          # kani_harness_Epoch_from_jde_* and kani_harness_Epoch_from_mjd_* harnesses run out of
+          # 16 GB without this flag, and take about 2 minutes with it.
+          args: -j 1 --output-format=terse -Z function-contracts -Z loop-contracts -Z stubbing --no-assert-contracts ${{ matrix.kani_args }}
