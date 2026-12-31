@@ -863,3 +863,21 @@ fn test_mul_f64_tiny_factor() {
     assert_eq!(Duration::MAX * 1e-22, 10.nanoseconds());
     assert_eq!(1.seconds() * 1e-17, Duration::ZERO);
 }
+
+#[test]
+#[should_panic(expected = "Attempted to multiply a Duration by NaN")]
+fn regression_test_gh_504_pos_nan() {
+    let _ = 1.hours() * f64::NAN;
+}
+
+#[test]
+#[should_panic(expected = "Attempted to multiply a Duration by NaN")]
+fn regression_test_gh_504_neg_nan() {
+    let _ = 1.hours() * -f64::NAN;
+}
+
+#[test]
+#[should_panic(expected = "Attempted to multiply a Duration by NaN")]
+fn regression_test_gh_504_neg_duration_nan() {
+    let _ = (-1).hours() * f64::NAN;
+}
