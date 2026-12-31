@@ -107,6 +107,10 @@ impl Mul<i64> for Duration {
 impl Mul<f64> for Duration {
     type Output = Duration;
     fn mul(self, q: f64) -> Self::Output {
+        // Reject NaN explicitly rather than letting its meaningless sign bit
+        // select Duration::MIN or Duration::MAX.
+        assert!(!q.is_nan(), "Attempted to multiply a Duration by NaN");
+
         // Make sure that we don't trim the number by finding its precision
         let mut p: i32 = 0;
         let mut new_val: f64 = q;
