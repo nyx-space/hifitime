@@ -384,6 +384,22 @@ fn freq_mul() {
 }
 
 #[test]
+fn freq_rounds_to_nearest_nanosecond() {
+    assert_eq!(600.MHz(), 2.nanoseconds());
+    assert_eq!(6.Hz(), 166_666_667.nanoseconds());
+    assert_eq!(6.kHz(), 166_667.nanoseconds());
+    assert_eq!(240.MHz(), 4.nanoseconds());
+}
+
+#[test]
+fn freq_rounds_subnanosecond_periods() {
+    assert_eq!(1.5.GHz(), 1.nanoseconds());
+    assert_eq!(2.GHz(), 1.nanoseconds());
+    assert_eq!(Freq::GigaHertz * -2.0, (-1).nanoseconds());
+    assert_eq!(3.GHz(), Duration::ZERO);
+}
+
+#[test]
 fn duration_recip() {
     // Ensure that for arbitrary durations and constant ones, the from and to total nanoseconds is reciprocal.
     let arbitrary = 14889.days()

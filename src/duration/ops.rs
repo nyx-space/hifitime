@@ -36,15 +36,15 @@ macro_rules! impl_ops_for_type {
         impl Mul<$type> for Freq {
             type Output = Duration;
 
-            /// Converts the input values to i128 and creates a duration from that
-            /// This method will necessarily ignore durations below nanoseconds
+            /// Rounds the period to the nearest nanosecond, with ties away from zero.
             fn mul(self, q: $type) -> Duration {
                 let total_ns = match self {
                     Freq::GigaHertz => 1.0 / (q as f64),
                     Freq::MegaHertz => (NANOSECONDS_PER_MICROSECOND as f64) / (q as f64),
                     Freq::KiloHertz => NANOSECONDS_PER_MILLISECOND as f64 / (q as f64),
                     Freq::Hertz => (NANOSECONDS_PER_SECOND as f64) / (q as f64),
-                };
+                }
+                .round();
                 if total_ns.abs() < (i64::MAX as f64) {
                     Duration::from_truncated_nanoseconds(total_ns as i64)
                 } else {
