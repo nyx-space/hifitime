@@ -102,12 +102,11 @@ pub trait TimeUnits: Copy + Mul<Unit, Output = Duration> {
     }
 }
 
-/// A trait to automatically convert some primitives to an approximate frequency as a duration.
+/// Converts a frequency to its period as a `Duration`.
 ///
-/// **Note on Precision:** The conversion is rounded to the closest nanosecond because `Duration`
-/// has nanosecond precision. Frequencies greater than 1 GHz (i.e., periods less than 1 nanosecond)
-/// cannot be accurately represented. Such high frequencies will result in a `Duration` of zero
-/// or an inaccurate, truncated nanosecond value.
+/// Periods are rounded to the nearest nanosecond, with ties away from zero.
+/// For example, 2 GHz has a period of 0.5 ns and rounds to 1 ns. Higher
+/// frequencies have shorter periods and round to zero.
 ///
 /// ```
 /// use hifitime::prelude::*;
@@ -118,9 +117,9 @@ pub trait TimeUnits: Copy + Mul<Unit, Output = Duration> {
 /// assert_eq!(1.MHz(), 1.microseconds());
 /// assert_eq!(250.MHz(), 4.nanoseconds());
 /// assert_eq!(1.GHz(), 1.nanoseconds());
-/// // LIMITATIONS
-/// assert_eq!(240.MHz(), 4.nanoseconds()); // 240 MHz is actually 4.1666.. nanoseconds, not 4 exactly!
-/// assert_eq!(10.GHz(), 0.nanoseconds()); // As 10 GHz corresponds to 0.1 ns, it's truncated to 0 ns.
+/// assert_eq!(240.MHz(), 4.nanoseconds()); // About 4.17 ns.
+/// assert_eq!(600.MHz(), 2.nanoseconds()); // About 1.67 ns.
+/// assert_eq!(10.GHz(), 0.nanoseconds()); // 0.1 ns.
 /// ```
 #[allow(non_snake_case)]
 pub trait Frequencies: Copy + Mul<Freq, Output = Duration> {
