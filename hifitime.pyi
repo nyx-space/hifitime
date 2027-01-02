@@ -1305,9 +1305,7 @@ class Epoch:
         """Returns weekday (uses the TAI representation for this calculation)."""
 
     def weekday_in_time_scale(self, time_scale: TimeScale) -> Weekday:
-        """Returns the weekday in provided time scale **ASSUMING** that the reference epoch of that time scale is a Monday.
-        You _probably_ do not want to use this. You probably either want `weekday()` or `weekday_utc()`.
-        Several time scales do _not_ have a reference day that's on a Monday, e.g. BDT."""
+        """Returns the weekday of the Gregorian date of this epoch in the provided time scale."""
 
     def weekday_utc(self) -> Weekday:
         """Returns weekday in UTC timescale"""
