@@ -285,9 +285,10 @@ impl Epoch {
     /// :rtype: Weekday
     #[cfg_attr(kani, kani::ensures(|result: &Weekday| (*result as u8) < 7))]
     pub fn weekday(&self) -> Weekday {
-        // J1900 was a Monday so we just have to modulo the number of days by the number of days per week.
-        // The function call will be optimized away.
-        self.weekday_in_time_scale(TimeScale::TAI)
+        // J1900, the reference epoch of TAI, was a Monday so we just have to modulo the number of days by the number of days per week.
+        // Calling weekday_in_time_scale would add a zero offset, which makes the Kani proof of this contract run out of memory.
+        let days = self.to_tai_duration().whole_days();
+        (days.rem_euclid(DAYS_PER_WEEK_I64) as u8).into()
     }
 
     #[must_use]
