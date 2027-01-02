@@ -444,8 +444,11 @@ fn weekday_matches_the_formatted_date() {
             format!("Sunday, {}", date.replace("Jan", "January")),
             "{ts}"
         );
-        let decimal = Format::from_str("%w").unwrap();
-        assert_eq!(Formatter::new(epoch, decimal).to_string(), "0", "{ts}");
+        // Alone, %w is formatted without computing the Gregorian date, and with it otherwise.
+        for (fmt, expected) in [("%w", "0"), ("%w %Y-%m-%d", "0 2020-01-05")] {
+            let decimal = Format::from_str(fmt).unwrap();
+            assert_eq!(Formatter::new(epoch, decimal).to_string(), expected, "{ts}");
+        }
     }
 
     // The correct weekday is accepted when parsing, and the one of the next day is rejected.
